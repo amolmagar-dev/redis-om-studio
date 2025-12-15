@@ -296,20 +296,20 @@ src/
 // Execute single command
 POST /api/connections/:connId/execute
 Body: { command: string, args: string[] }
-Response: { 
-  success: boolean, 
-  result: any, 
+Response: {
+  success: boolean,
+  result: any,
   error: string | null,
-  executionTime: number 
+  executionTime: number
 }
 
 // Execute script (multiple commands)
 POST /api/connections/:connId/execute-script
 Body: { script: string }
-Response: { 
-  success: boolean, 
+Response: {
+  success: boolean,
   results: CommandExecution[],
-  totalTime: number 
+  totalTime: number
 }
 
 // Get command history
@@ -347,19 +347,17 @@ Response: { success: boolean, data: string[] }
 ```javascript
 // Complete list of Redis commands with metadata
 const redisCommands = [
-  { name: 'GET', category: 'string', syntax: 'GET key', args: 1 },
-  { name: 'SET', category: 'string', syntax: 'SET key value [EX seconds]', args: '2+' },
-  { name: 'HGET', category: 'hash', syntax: 'HGET key field', args: 2 },
-  { name: 'HSET', category: 'hash', syntax: 'HSET key field value [...]', args: '3+' },
-  { name: 'HGETALL', category: 'hash', syntax: 'HGETALL key', args: 1 },
+  { name: "GET", category: "string", syntax: "GET key", args: 1 },
+  { name: "SET", category: "string", syntax: "SET key value [EX seconds]", args: "2+" },
+  { name: "HGET", category: "hash", syntax: "HGET key field", args: 2 },
+  { name: "HSET", category: "hash", syntax: "HSET key field value [...]", args: "3+" },
+  { name: "HGETALL", category: "hash", syntax: "HGETALL key", args: 1 },
   // ... all Redis commands
 ];
 
 function getCommandSuggestions(input) {
   const upperInput = input.toUpperCase();
-  return redisCommands
-    .filter(cmd => cmd.name.startsWith(upperInput))
-    .slice(0, 10);
+  return redisCommands.filter((cmd) => cmd.name.startsWith(upperInput)).slice(0, 10);
 }
 ```
 
@@ -368,9 +366,7 @@ function getCommandSuggestions(input) {
 ```javascript
 async function getKeySuggestions(connectionId, pattern) {
   // Use SCAN with pattern match (safer than KEYS)
-  const response = await fetch(
-    `/api/connections/${connectionId}/keys/suggest?pattern=${pattern}*&limit=10`
-  );
+  const response = await fetch(`/api/connections/${connectionId}/keys/suggest?pattern=${pattern}*&limit=10`);
   return response.json();
 }
 ```
@@ -381,12 +377,12 @@ async function getKeySuggestions(connectionId, pattern) {
 
 ```javascript
 const tokenTypes = {
-  COMMAND: { color: 'var(--syntax-keyword)' },    // Redis commands
-  STRING: { color: 'var(--syntax-string)' },      // Quoted strings
-  NUMBER: { color: 'var(--syntax-number)' },      // Integers
-  KEY: { color: 'var(--syntax-variable)' },       // Key names
-  OPTION: { color: 'var(--syntax-option)' },      // EX, NX, XX, etc.
-  COMMENT: { color: 'var(--syntax-comment)' },    // -- comments
+  COMMAND: { color: "var(--syntax-keyword)" }, // Redis commands
+  STRING: { color: "var(--syntax-string)" }, // Quoted strings
+  NUMBER: { color: "var(--syntax-number)" }, // Integers
+  KEY: { color: "var(--syntax-variable)" }, // Key names
+  OPTION: { color: "var(--syntax-option)" }, // EX, NX, XX, etc.
+  COMMENT: { color: "var(--syntax-comment)" }, // -- comments
 };
 ```
 
@@ -394,12 +390,12 @@ const tokenTypes = {
 
 ```css
 :root {
-  --syntax-keyword: #ff79c6;    /* Commands */
-  --syntax-string: #f1fa8c;     /* Strings */
-  --syntax-number: #bd93f9;     /* Numbers */
-  --syntax-variable: #50fa7b;   /* Keys */
-  --syntax-option: #8be9fd;     /* Options */
-  --syntax-comment: #6272a4;    /* Comments */
+  --syntax-keyword: #ff79c6; /* Commands */
+  --syntax-string: #f1fa8c; /* Strings */
+  --syntax-number: #bd93f9; /* Numbers */
+  --syntax-variable: #50fa7b; /* Keys */
+  --syntax-option: #8be9fd; /* Options */
+  --syntax-comment: #6272a4; /* Comments */
 }
 ```
 
@@ -409,13 +405,13 @@ const tokenTypes = {
 
 ```javascript
 function formatResult(result) {
-  if (result === null) return '(nil)';
-  if (typeof result === 'string') return `"${result}"`;
-  if (typeof result === 'number') return `(integer) ${result}`;
+  if (result === null) return "(nil)";
+  if (typeof result === "string") return `"${result}"`;
+  if (typeof result === "number") return `(integer) ${result}`;
   if (Array.isArray(result)) {
-    return result.map((item, i) => `${i + 1}) ${formatResult(item)}`).join('\n');
+    return result.map((item, i) => `${i + 1}) ${formatResult(item)}`).join("\n");
   }
-  if (typeof result === 'object') {
+  if (typeof result === "object") {
     return JSON.stringify(result, null, 2);
   }
   return String(result);
@@ -424,22 +420,23 @@ function formatResult(result) {
 
 ## Keyboard Shortcuts
 
-| Shortcut | Action |
-|----------|--------|
-| `Enter` | Execute command (CLI mode) |
+| Shortcut     | Action                       |
+| ------------ | ---------------------------- |
+| `Enter`      | Execute command (CLI mode)   |
 | `Ctrl+Enter` | Execute script (Script mode) |
-| `↑` / `↓` | Navigate history |
-| `Tab` | Autocomplete |
-| `Ctrl+L` | Clear screen |
-| `Ctrl+S` | Save script |
-| `Ctrl+O` | Open script |
-| `Escape` | Close autocomplete |
-| `Ctrl+Space` | Force autocomplete |
-| `F1` | Show command help |
+| `↑` / `↓`    | Navigate history             |
+| `Tab`        | Autocomplete                 |
+| `Ctrl+L`     | Clear screen                 |
+| `Ctrl+S`     | Save script                  |
+| `Ctrl+O`     | Open script                  |
+| `Escape`     | Close autocomplete           |
+| `Ctrl+Space` | Force autocomplete           |
+| `F1`         | Show command help            |
 
 ## Implementation Tasks
 
 ### Phase 1: CLI Mode
+
 - [ ] Create Workbench page with routing
 - [ ] Build CommandInput component
 - [ ] Execute single command API
@@ -447,6 +444,7 @@ function formatResult(result) {
 - [ ] Basic result formatting
 
 ### Phase 2: History
+
 - [ ] Command history storage
 - [ ] History navigation (↑/↓)
 - [ ] HistoryPanel component
@@ -454,36 +452,42 @@ function formatResult(result) {
 - [ ] Clear history
 
 ### Phase 3: Autocomplete
+
 - [ ] Command autocomplete
 - [ ] Key autocomplete
 - [ ] Autocomplete dropdown UI
 - [ ] Keyboard navigation
 
 ### Phase 4: Script Mode
+
 - [ ] ScriptMode component with editor
 - [ ] Multi-line command execution
 - [ ] OutputPanel component
 - [ ] Run All / Run Selected
 
 ### Phase 5: Script Management
+
 - [ ] Save script functionality
 - [ ] Load saved scripts
 - [ ] ScriptManager component
 - [ ] Delete scripts
 
 ### Phase 6: Syntax Highlighting
+
 - [ ] Tokenizer for Redis syntax
 - [ ] Apply syntax colors
 - [ ] Line numbers
 - [ ] Error highlighting
 
 ### Phase 7: Command Documentation
+
 - [ ] Import Redis command docs
 - [ ] CommandDocs panel
 - [ ] Quick help on hover
 - [ ] Link to redis.io docs
 
 ### Phase 8: Polish
+
 - [ ] Keyboard shortcuts
 - [ ] Copy results
 - [ ] Export results
@@ -491,13 +495,13 @@ function formatResult(result) {
 
 ## Error Handling
 
-| Scenario | User Message | Action |
-|----------|--------------|--------|
-| Invalid command | "ERR unknown command 'XXX'" | Suggest similar commands |
-| Wrong arguments | "ERR wrong number of arguments" | Show syntax help |
-| Connection lost | "Connection lost. Reconnecting..." | Auto-reconnect |
-| Timeout | "Command timed out after 30s" | Offer to cancel |
-| Auth required | "NOAUTH Authentication required" | Prompt for password |
+| Scenario        | User Message                       | Action                   |
+| --------------- | ---------------------------------- | ------------------------ |
+| Invalid command | "ERR unknown command 'XXX'"        | Suggest similar commands |
+| Wrong arguments | "ERR wrong number of arguments"    | Show syntax help         |
+| Connection lost | "Connection lost. Reconnecting..." | Auto-reconnect           |
+| Timeout         | "Command timed out after 30s"      | Offer to cancel          |
+| Auth required   | "NOAUTH Authentication required"   | Prompt for password      |
 
 ## Testing Checklist
 
@@ -515,4 +519,3 @@ function formatResult(result) {
 - [ ] Copy results
 - [ ] Clear screen
 - [ ] Search history
-
