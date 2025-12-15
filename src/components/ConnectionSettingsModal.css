@@ -4,12 +4,11 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 60;
-  /* Higher than other modals if needed */
+  z-index: var(--z-modal);
 }
 
 .settings-modal-content {
@@ -17,12 +16,11 @@
   max-width: 800px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xl);
   display: flex;
   flex-direction: column;
   height: 90vh;
-  /* Fixed height for consistency */
   max-height: 800px;
 }
 
@@ -30,14 +28,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 1.5rem;
+  padding: var(--space-4) var(--space-6);
   border-bottom: 1px solid var(--border-color);
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .back-btn {
@@ -45,38 +43,47 @@
   cursor: pointer;
   display: flex;
   align-items: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  transition: all var(--transition-fast);
 }
 
 .back-btn:hover {
   color: var(--text-primary);
+  background-color: var(--bg-tertiary);
 }
 
 .settings-modal-header h2 {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
 
 .settings-modal-body {
-  padding: 1.5rem;
+  padding: var(--space-6);
   overflow-y: auto;
   flex-grow: 1;
 }
 
 .settings-tabs {
   display: flex;
-  gap: 1.5rem;
+  gap: var(--space-6);
   border-bottom: 1px solid var(--border-color);
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-6);
 }
 
 .settings-tab {
-  padding-bottom: 0.75rem;
+  padding-bottom: var(--space-3);
   color: var(--text-secondary);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
   cursor: pointer;
   position: relative;
+  transition: color var(--transition-fast);
+}
+
+.settings-tab:hover {
+  color: var(--text-primary);
 }
 
 .settings-tab.active {
@@ -96,37 +103,38 @@
 .settings-form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .form-row {
   display: flex;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
-.form-row>* {
+.form-row > * {
   flex: 1;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .form-group label {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
 .settings-input {
   width: 100%;
-  padding: 0.75rem;
+  padding: var(--space-3);
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
+  transition: border-color var(--transition-fast);
 }
 
 .settings-input:focus {
@@ -137,13 +145,13 @@
 .checkbox-group {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .checkbox-group label {
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -156,18 +164,18 @@
   appearance: none;
   cursor: pointer;
   position: relative;
+  transition: all var(--transition-fast);
 }
 
 .checkbox-group input[type="checkbox"]:checked {
-  background-color: var(--bg-tertiary);
-  /* Or brand color if preferred, screenshot looks dark grey/checked */
-  border-color: var(--text-secondary);
+  background-color: var(--brand-red);
+  border-color: var(--brand-red);
 }
 
 .checkbox-group input[type="checkbox"]:checked::after {
   content: '✓';
   position: absolute;
-  color: var(--text-primary);
+  color: white;
   font-size: 12px;
   top: 50%;
   left: 50%;
@@ -176,29 +184,53 @@
 
 .info-icon {
   color: var(--text-secondary);
-  margin-left: 0.5rem;
+  margin-left: var(--space-2);
   cursor: help;
 }
 
 .select-input {
   width: 100%;
-  padding: 0.75rem;
+  padding: var(--space-3);
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   appearance: none;
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8a8a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
   background-repeat: no-repeat;
-  background-position: right 1rem center;
+  background-position: right var(--space-4) center;
   background-size: 1em;
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+
+.select-input:focus {
+  outline: none;
+  border-color: var(--brand-red);
 }
 
 .settings-modal-footer {
-  padding: 1rem 1.5rem;
+  padding: var(--space-4) var(--space-6);
   border-top: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.test-connection-link {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.test-connection-link:hover {
+  text-decoration: underline;
+  color: var(--text-primary);
+}
+
+.footer-actions {
+  display: flex;
+  gap: var(--space-4);
 }

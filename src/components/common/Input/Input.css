@@ -1,0 +1,167 @@
+/* ========================================
+   INPUT COMPONENT
+   ======================================== */
+
+.input-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.input-wrapper--disabled {
+  opacity: 0.6;
+}
+
+/* ========================================
+   LABEL
+   ======================================== */
+
+.input__label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.input__label--required::after {
+  content: ' *';
+  color: var(--brand-red);
+}
+
+/* ========================================
+   INPUT CONTAINER
+   ======================================== */
+
+.input__container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* ========================================
+   INPUT FIELD
+   ======================================== */
+
+.input {
+  width: 100%;
+  height: 36px;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-family: inherit;
+  transition: border-color var(--transition-fast);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--brand-red);
+}
+
+.input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.input:disabled {
+  cursor: not-allowed;
+  background-color: var(--bg-secondary);
+}
+
+/* With icons */
+.input--has-left-icon {
+  padding-left: 36px;
+}
+
+.input--has-right-icon {
+  padding-right: 36px;
+}
+
+/* Error state */
+.input-wrapper--error .input {
+  border-color: var(--status-error);
+}
+
+.input-wrapper--error .input:focus {
+  border-color: var(--status-error);
+}
+
+/* ========================================
+   ICONS
+   ======================================== */
+
+.input__icon {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.input__icon--left {
+  left: var(--space-3);
+}
+
+.input__icon--right {
+  right: var(--space-3);
+  pointer-events: auto;
+}
+
+/* Password toggle & Clear button */
+.input__toggle-password,
+.input__clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  background: none;
+  border: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast);
+}
+
+.input__toggle-password:hover,
+.input__clear:hover {
+  color: var(--text-primary);
+}
+
+/* ========================================
+   HELPER TEXT
+   ======================================== */
+
+.input__hint {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  margin-top: var(--space-1);
+}
+
+.input__error {
+  font-size: var(--text-xs);
+  color: var(--status-error);
+  margin-top: var(--space-1);
+}
+
+/* ========================================
+   TEXTAREA VARIANT
+   ======================================== */
+
+textarea.input {
+  height: auto;
+  min-height: 80px;
+  resize: vertical;
+  padding: var(--space-3);
+}
+
+/* ========================================
+   MONOSPACE VARIANT (for URLs, code)
+   ======================================== */
+
+.input--mono {
+  font-family: var(--font-mono);
+}
+

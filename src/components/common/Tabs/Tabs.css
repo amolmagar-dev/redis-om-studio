@@ -1,0 +1,139 @@
+/* ========================================
+   TABS COMPONENT
+   ======================================== */
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* ========================================
+   TAB BUTTON
+   ======================================== */
+
+.tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.tabs__tab:hover {
+  color: var(--text-primary);
+}
+
+.tabs__tab--active {
+  color: var(--text-primary);
+}
+
+/* ========================================
+   DEFAULT VARIANT
+   ======================================== */
+
+.tabs--default {
+  border-bottom: 1px solid var(--border-color);
+  gap: 0;
+}
+
+.tabs--default .tabs__tab {
+  padding: var(--space-3) var(--space-4);
+  position: relative;
+}
+
+.tabs--default .tabs__tab--active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--brand-red);
+}
+
+/* ========================================
+   PILLS VARIANT
+   ======================================== */
+
+.tabs--pills {
+  background: var(--bg-secondary);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+}
+
+.tabs--pills .tabs__tab {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.tabs--pills .tabs__tab--active {
+  background: var(--bg-tertiary);
+}
+
+/* ========================================
+   UNDERLINE VARIANT
+   ======================================== */
+
+.tabs--underline .tabs__tab {
+  padding: var(--space-2) var(--space-1);
+  margin-right: var(--space-6);
+  position: relative;
+}
+
+.tabs--underline .tabs__tab--active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--brand-red);
+}
+
+/* ========================================
+   TAB CHILDREN
+   ======================================== */
+
+.tabs__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tabs__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tabs__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: var(--font-semibold);
+}
+
+.tabs__tab--active .tabs__badge {
+  background: var(--brand-red);
+  color: white;
+}
+
+/* ========================================
+   TAB PANEL
+   ======================================== */
+
+.tab-panel {
+  padding: var(--space-4) 0;
+}
+

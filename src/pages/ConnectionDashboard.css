@@ -6,7 +6,10 @@
   background-color: var(--bg-primary);
 }
 
-/* Sidebar */
+/* ========================================
+   SIDEBAR
+   ======================================== */
+
 .sidebar {
   width: 50px;
   background-color: var(--bg-primary);
@@ -14,7 +17,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 1rem 0;
+  padding: var(--space-4) 0;
   flex-shrink: 0;
 }
 
@@ -25,9 +28,9 @@
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--space-1);
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color var(--transition-fast);
   position: relative;
 }
 
@@ -55,7 +58,10 @@
   flex-grow: 1;
 }
 
-/* Main Content */
+/* ========================================
+   MAIN CONTENT
+   ======================================== */
+
 .main-content {
   flex-grow: 1;
   display: flex;
@@ -68,14 +74,14 @@
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
-  padding: 0 2rem;
+  padding: 0 var(--space-8);
   justify-content: space-between;
   background-color: var(--bg-primary);
 }
 
 .nav-tabs {
   display: flex;
-  gap: 2rem;
+  gap: var(--space-8);
   height: 100%;
 }
 
@@ -84,11 +90,16 @@
   display: flex;
   align-items: center;
   color: var(--text-secondary);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
   cursor: pointer;
   position: relative;
-  padding: 0 0.25rem;
+  padding: 0 var(--space-1);
+  transition: color var(--transition-fast);
+}
+
+.nav-tab:hover {
+  color: var(--text-primary);
 }
 
 .nav-tab.active {
@@ -108,23 +119,27 @@
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   color: var(--brand-red);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
   cursor: pointer;
-  padding: 0.25rem 0.75rem;
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
+  transition: all var(--transition-fast);
 }
 
 .top-actions:hover {
   background-color: var(--bg-secondary);
 }
 
-/* Dashboard Content */
+/* ========================================
+   DASHBOARD CONTENT
+   ======================================== */
+
 .dashboard-view {
-  padding: 2rem;
+  padding: var(--space-8);
   flex-grow: 1;
   overflow-y: auto;
 }
@@ -133,16 +148,28 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-6);
+}
+
+.right-actions {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.view-toggles {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--text-secondary);
 }
 
 .search-bar {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   background-color: transparent;
   border-bottom: 1px solid var(--border-color);
-  padding: 0.25rem 0;
+  padding: var(--space-1) 0;
   width: 250px;
 }
 
@@ -151,32 +178,38 @@
   border: none;
   color: var(--text-primary);
   width: 100%;
-  font-size: 0.875rem;
-  padding: 0.25rem 0;
+  font-size: var(--text-sm);
+  padding: var(--space-1) 0;
+}
+
+.search-bar input::placeholder {
+  color: var(--text-tertiary);
 }
 
 .search-bar input:focus {
   outline: none;
-  border-bottom-color: var(--brand-red);
 }
 
-/* Table */
+/* ========================================
+   CONNECTIONS TABLE
+   ======================================== */
+
 .connections-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .connections-table th {
   text-align: left;
-  padding: 1rem;
+  padding: var(--space-4);
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: var(--font-semibold);
   border-bottom: 1px solid var(--border-color);
 }
 
 .connections-table td {
-  padding: 1rem;
+  padding: var(--space-4);
   color: var(--text-secondary);
   border-bottom: 1px solid var(--border-color);
   vertical-align: middle;
@@ -188,15 +221,20 @@
 
 .db-alias {
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: var(--font-medium);
   text-decoration: underline;
   text-decoration-color: transparent;
-  transition: text-decoration-color 0.2s;
+  transition: text-decoration-color var(--transition-fast);
+  cursor: pointer;
 }
 
 .connections-table tr:hover .db-alias {
   text-decoration-color: var(--text-primary);
 }
+
+/* ========================================
+   KEBAB MENU & CONTEXT MENU
+   ======================================== */
 
 .kebab-menu-container {
   position: relative;
@@ -205,11 +243,12 @@
 .kebab-menu {
   color: var(--text-secondary);
   cursor: pointer;
-  padding: 0.25rem;
+  padding: var(--space-1);
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
+  transition: all var(--transition-fast);
 }
 
 .kebab-menu:hover {
@@ -217,42 +256,54 @@
   color: var(--text-primary);
 }
 
-/* Context Menu Popup */
 .context-menu {
   position: absolute;
   right: 0;
   top: 100%;
   background-color: var(--bg-secondary);
-  /* Dark background like screenshot */
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  z-index: 100;
+  box-shadow: var(--shadow-lg);
+  z-index: var(--z-dropdown);
   min-width: 180px;
-  padding: 0.25rem 0;
+  padding: var(--space-1) 0;
+  animation: context-menu-in var(--transition-fast);
+}
+
+@keyframes context-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .context-menu-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 1rem;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   cursor: pointer;
-  transition: background-color 0.1s;
+  transition: background-color var(--transition-fast);
 }
 
 .context-menu-item:hover {
   background-color: var(--bg-tertiary);
-  /* Slightly lighter on hover */
 }
 
 .context-menu-item.delete:hover {
   color: var(--status-error);
 }
 
-/* Checkbox styling */
+/* ========================================
+   CHECKBOX STYLING
+   ======================================== */
+
 input[type="checkbox"] {
   appearance: none;
   width: 16px;
@@ -262,6 +313,11 @@ input[type="checkbox"] {
   background-color: transparent;
   cursor: pointer;
   position: relative;
+  transition: all var(--transition-fast);
+}
+
+input[type="checkbox"]:hover {
+  border-color: var(--text-primary);
 }
 
 input[type="checkbox"]:checked {

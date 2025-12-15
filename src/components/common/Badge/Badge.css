@@ -1,0 +1,164 @@
+/* ========================================
+   BADGE COMPONENT
+   ======================================== */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--font-medium);
+  white-space: nowrap;
+}
+
+/* ========================================
+   SIZE VARIANTS
+   ======================================== */
+
+.badge--sm {
+  padding: 2px var(--space-2);
+  font-size: 10px;
+  border-radius: var(--radius-sm);
+}
+
+.badge--md {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+}
+
+/* ========================================
+   SHAPE VARIANTS
+   ======================================== */
+
+.badge--pill {
+  border-radius: var(--radius-full);
+}
+
+/* ========================================
+   COLOR VARIANTS
+   ======================================== */
+
+.badge--success {
+  background: var(--status-success-bg);
+  color: var(--status-success);
+}
+
+.badge--error {
+  background: var(--status-error-bg);
+  color: var(--status-error);
+}
+
+.badge--warning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+}
+
+.badge--info {
+  background: var(--status-info-bg);
+  color: var(--status-info);
+}
+
+.badge--neutral {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+}
+
+/* Data type badges */
+.badge--string {
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--type-string);
+}
+
+.badge--hash {
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--type-hash);
+}
+
+.badge--list {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--type-list);
+}
+
+.badge--set {
+  background: rgba(139, 92, 246, 0.15);
+  color: var(--type-set);
+}
+
+.badge--zset {
+  background: rgba(236, 72, 153, 0.15);
+  color: var(--type-zset);
+}
+
+.badge--stream {
+  background: rgba(20, 184, 166, 0.15);
+  color: var(--type-stream);
+}
+
+.badge--json {
+  background: rgba(249, 115, 22, 0.15);
+  color: var(--type-json);
+}
+
+/* ========================================
+   BADGE ICON
+   ======================================== */
+
+.badge__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge__icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.badge--sm .badge__icon svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* ========================================
+   STATUS DOT
+   ======================================== */
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot--success {
+  background-color: var(--status-success);
+  box-shadow: 0 0 0 2px var(--status-success-bg);
+}
+
+.status-dot--error {
+  background-color: var(--status-error);
+  box-shadow: 0 0 0 2px var(--status-error-bg);
+}
+
+.status-dot--warning {
+  background-color: var(--status-warning);
+  box-shadow: 0 0 0 2px var(--status-warning-bg);
+}
+
+.status-dot--info {
+  background-color: var(--status-info);
+  box-shadow: 0 0 0 2px var(--status-info-bg);
+}
+
+.status-dot--neutral {
+  background-color: var(--text-tertiary);
+  box-shadow: 0 0 0 2px var(--bg-tertiary);
+}
+
+/* Larger dot variant */
+.status-dot--lg {
+  width: 10px;
+  height: 10px;
+}
+

@@ -1,0 +1,108 @@
+/* ========================================
+   LOADER / SPINNER COMPONENT
+   ======================================== */
+
+.loader-spinner {
+  border: 2px solid var(--border-color);
+  border-top-color: var(--brand-red);
+  border-radius: 50%;
+  animation: loader-spin 0.8s linear infinite;
+}
+
+/* Size variants */
+.loader-spinner--sm {
+  width: 16px;
+  height: 16px;
+}
+
+.loader-spinner--md {
+  width: 24px;
+  height: 24px;
+}
+
+.loader-spinner--lg {
+  width: 36px;
+  height: 36px;
+}
+
+@keyframes loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ========================================
+   SKELETON COMPONENT
+   ======================================== */
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-tertiary) 25%,
+    var(--bg-elevated) 50%,
+    var(--bg-tertiary) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+.skeleton--text {
+  height: 14px;
+  margin-bottom: var(--space-2);
+}
+
+.skeleton--text.skeleton--sm {
+  height: 12px;
+}
+
+.skeleton--text.skeleton--lg {
+  height: 18px;
+}
+
+.skeleton--circle {
+  border-radius: 50%;
+}
+
+.skeleton--rect {
+  border-radius: var(--radius-md);
+}
+
+@keyframes skeleton-loading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ========================================
+   SKELETON TEXT
+   ======================================== */
+
+.skeleton-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ========================================
+   PAGE LOADER
+   ======================================== */
+
+.page-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 200px;
+  width: 100%;
+}
+
+.page-loader__message {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+

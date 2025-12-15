@@ -4,11 +4,11 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
+  z-index: var(--z-modal);
 }
 
 .modal-content {
@@ -16,8 +16,8 @@
   max-width: 800px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xl);
   display: flex;
   flex-direction: column;
 }
@@ -26,50 +26,54 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 1.5rem;
+  padding: var(--space-4) var(--space-6);
   border-bottom: 1px solid var(--border-color);
 }
 
 .modal-header h2 {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
 
 .close-btn {
   color: var(--text-secondary);
-  padding: 0.25rem;
+  padding: var(--space-1);
   cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: all var(--transition-fast);
 }
 
 .close-btn:hover {
   color: var(--text-primary);
+  background-color: var(--bg-tertiary);
 }
 
 .modal-body {
-  padding: 2rem;
+  padding: var(--space-8);
 }
 
 .url-input-section {
-  margin-bottom: 2rem;
+  margin-bottom: var(--space-8);
 }
 
 .url-input-section label {
   display: block;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
 }
 
 .url-input {
   width: 100%;
-  padding: 1rem;
+  padding: var(--space-4);
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   border-radius: var(--radius-sm);
+  transition: border-color var(--transition-fast);
 }
 
 .url-input:focus {
@@ -85,28 +89,30 @@
 
 .test-connection {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   background: none;
   border: none;
   cursor: pointer;
+  transition: all var(--transition-fast);
 }
 
 .test-connection:hover {
   text-decoration: underline;
+  color: var(--text-primary);
 }
 
 .action-buttons {
   display: flex;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .separator {
   display: flex;
   align-items: center;
   text-align: center;
-  margin: 2rem 0;
+  margin: var(--space-8) 0;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .separator::before,
@@ -117,40 +123,40 @@
 }
 
 .separator::before {
-  margin-right: 1rem;
+  margin-right: var(--space-4);
 }
 
 .separator::after {
-  margin-left: 1rem;
+  margin-left: var(--space-4);
 }
 
 .cloud-section h3,
 .more-options h3 {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--text-primary);
-  margin-bottom: 1rem;
-  font-weight: 500;
+  margin-bottom: var(--space-4);
+  font-weight: var(--font-medium);
 }
 
 .option-cards {
   display: flex;
-  gap: 1rem;
-  margin-bottom: 2rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
 }
 
 .option-card {
   flex: 1;
-  padding: 1.5rem;
+  padding: var(--space-6);
   background: transparent;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   cursor: pointer;
   color: var(--text-secondary);
-  transition: border-color 0.2s;
+  transition: all var(--transition-fast);
 }
 
 .option-card:hover {

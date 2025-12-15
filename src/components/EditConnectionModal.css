@@ -4,11 +4,11 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--overlay-bg);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
+  z-index: var(--z-modal);
 }
 
 .edit-modal-content {
@@ -16,8 +16,8 @@
   max-width: 800px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xl);
   display: flex;
   flex-direction: column;
   max-height: 90vh;
@@ -27,34 +27,35 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 1.5rem;
+  padding: var(--space-4) var(--space-6);
   border-bottom: 1px solid var(--border-color);
 }
 
 .edit-modal-header h2 {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
   color: var(--text-primary);
 }
 
 .clone-btn {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
-  font-size: 0.875rem;
-  transition: background-color 0.2s;
+  font-size: var(--text-sm);
+  transition: all var(--transition-fast);
 }
 
 .clone-btn:hover {
   background-color: var(--bg-tertiary);
+  border-color: var(--border-hover);
 }
 
 .edit-modal-body {
-  padding: 1.5rem;
+  padding: var(--space-6);
   overflow-y: auto;
 }
 
@@ -62,12 +63,12 @@
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  padding: 1rem;
-  margin-bottom: 1.5rem;
+  padding: var(--space-4);
+  margin-bottom: var(--space-6);
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.5rem 2rem;
-  font-size: 0.875rem;
+  gap: var(--space-2) var(--space-8);
+  font-size: var(--text-sm);
 }
 
 .info-label {
@@ -80,18 +81,23 @@
 
 .modal-tabs {
   display: flex;
-  gap: 1.5rem;
+  gap: var(--space-6);
   border-bottom: 1px solid var(--border-color);
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-6);
 }
 
 .modal-tab {
-  padding-bottom: 0.75rem;
+  padding-bottom: var(--space-3);
   color: var(--text-secondary);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
   cursor: pointer;
   position: relative;
+  transition: color var(--transition-fast);
+}
+
+.modal-tab:hover {
+  color: var(--text-primary);
 }
 
 .modal-tab.active {
@@ -106,39 +112,38 @@
   right: 0;
   height: 2px;
   background-color: var(--brand-red);
-  /* Changed to brand red */
 }
 
 .edit-form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .edit-form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .edit-form-group label {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
 .edit-form-group label span {
   color: var(--text-tertiary);
-  /* For asterisks if needed, or just keep explicit */
 }
 
 .edit-input {
   width: 100%;
-  padding: 0.75rem;
+  padding: var(--space-3);
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
+  transition: border-color var(--transition-fast);
 }
 
 .edit-input:focus {
@@ -148,15 +153,15 @@
 
 .edit-form-row {
   display: flex;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
-.edit-form-row>* {
+.edit-form-row > * {
   flex: 1;
 }
 
 .edit-modal-footer {
-  padding: 1rem 1.5rem;
+  padding: var(--space-4) var(--space-6);
   border-top: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
@@ -165,15 +170,17 @@
 
 .test-connection-link {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   cursor: pointer;
+  transition: all var(--transition-fast);
 }
 
 .test-connection-link:hover {
   text-decoration: underline;
+  color: var(--text-primary);
 }
 
 .footer-actions {
   display: flex;
-  gap: 1rem;
+  gap: var(--space-4);
 }
