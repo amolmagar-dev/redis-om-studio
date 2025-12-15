@@ -1,0 +1,21 @@
+we have to create a  redis om studio its besically like redis inshight but its only for the redis om 
+
+why we need this ?
+
+we need this because we want to create a becasue redis insight is not proiving the depp level query for the redis om 
+
+so we are creating a redis om studio to provide the deep level query for the redis om
+
+
+saverside react vite ( i have setup the project )
+also instll the redis and redis om packages
+
+will go step by step 
+
+fist make the connection dasboad and connetion modal and  intergat the connection modal with the connection dasboad 
+
+doc for your ref
+https://www.npmjs.com/package/redis-om?activeTab=readme
+
+also  i have some ref image  in root dir 
+take ref from that image 
