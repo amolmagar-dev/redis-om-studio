@@ -1,11 +1,11 @@
 {
-  "name": "my-ssr-app",
+  "name": "Redis Om Studio",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "nodemon server.js",
-    "build": "vite build && vite build --ssr src/entry-server.jsx",
+    "build": "vite build && vite build --ssr src/entry-server.jsx --emptyOutDir=false",
     "preview": "NODE_ENV=production node dist/server.js"
   },
   "dependencies": {
