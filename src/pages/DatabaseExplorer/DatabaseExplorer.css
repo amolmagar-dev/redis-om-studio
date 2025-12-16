@@ -1102,6 +1102,21 @@
   color: var(--text-secondary);
 }
 
+.index-prefix {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.index-prefix code {
+  background: var(--bg-tertiary);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--brand-red);
+  font-family: var(--font-mono);
+}
+
 .index-fields {
   display: flex;
   flex-wrap: wrap;

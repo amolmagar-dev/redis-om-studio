@@ -36,7 +36,6 @@ import {
 } from "lucide-react";
 import * as redisService from "../../services/redisService";
 import { useConnectionContext } from "../../context/ConnectionContext";
-import { mockIndexes } from "../../mock/databaseMockData";
 import DataModal from "../../components/DataModal/DataModal";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import Toast from "../../components/Toast";
@@ -60,6 +59,8 @@ const DatabaseExplorer = () => {
   const [totalKeys, setTotalKeys] = useState(0);
   const [stats, setStats] = useState({ keyCount: 0, usedMemory: "N/A" });
   const [schema, setSchema] = useState(null);
+  const [indexes, setIndexes] = useState([]);
+  const [loadingIndexes, setLoadingIndexes] = useState(false);
 
   // UI State
   const [selectedKey, setSelectedKey] = useState(null);
@@ -192,12 +193,32 @@ const DatabaseExplorer = () => {
     }
   };
 
+  const fetchIndexes = async () => {
+    setLoadingIndexes(true);
+    try {
+      const data = await redisService.getIndexes(connectionId);
+      setIndexes(data);
+    } catch (err) {
+      console.error("Failed to fetch indexes:", err);
+      setIndexes([]);
+    } finally {
+      setLoadingIndexes(false);
+    }
+  };
+
   // Fetch schema when schema tab is selected
   useEffect(() => {
     if (activeTab === "schema" && selectedKey) {
       fetchSchema(selectedKey);
     }
   }, [activeTab, selectedKey]);
+
+  // Fetch indexes when indexes tab is selected
+  useEffect(() => {
+    if (activeTab === "indexes") {
+      fetchIndexes();
+    }
+  }, [activeTab]);
 
   // Handle panel resize
   const handleMouseDown = (e) => {
@@ -266,6 +287,19 @@ const DatabaseExplorer = () => {
 
   const filteredKeys = keyGroups.filter((key) => key.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
+  // Filter indexes based on selected key
+  const filteredIndexes = selectedKey
+    ? indexes.filter((idx) => {
+        const prefix = idx.prefix?.toLowerCase() || "";
+        const selected = selectedKey.toLowerCase();
+        return (
+          prefix.includes(selected) ||
+          prefix.replace(":", "").includes(selected) ||
+          idx.name.toLowerCase().includes(selected)
+        );
+      })
+    : indexes;
+
   const handleKeySelect = (keyName) => {
     setSelectedKey(keyName);
     setPage(1); // Reset pagination
@@ -281,7 +315,7 @@ const DatabaseExplorer = () => {
   // Parse and validate filter query
   const parseFilterQuery = (query) => {
     const trimmed = query.trim();
-    
+
     // Empty or just braces means no filter
     if (!trimmed || trimmed === "{}" || trimmed === "{ }") {
       return { valid: true, filter: null };
@@ -289,7 +323,7 @@ const DatabaseExplorer = () => {
 
     try {
       const parsed = JSON.parse(trimmed);
-      
+
       // Must be an object
       if (typeof parsed !== "object" || Array.isArray(parsed) || parsed === null) {
         return { valid: false, error: "Filter must be a JSON object" };
@@ -304,7 +338,7 @@ const DatabaseExplorer = () => {
   // Apply filter
   const handleApplyFilter = () => {
     const { valid, filter, error } = parseFilterQuery(filterQuery);
-    
+
     if (!valid) {
       setFilterError(error);
       return;
@@ -451,16 +485,14 @@ const DatabaseExplorer = () => {
 
   // Export documents as JSON
   const handleExportData = () => {
-    const dataToExport = selectedDocs.size > 0 
-      ? documents.filter((d) => selectedDocs.has(d.key))
-      : documents;
-    
+    const dataToExport = selectedDocs.size > 0 ? documents.filter((d) => selectedDocs.has(d.key)) : documents;
+
     const exportData = dataToExport.map((d) => ({
       key: d.key,
       type: d.type,
       value: d.value,
     }));
-    
+
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -470,7 +502,7 @@ const DatabaseExplorer = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    
+
     setToast({ type: "success", message: `Exported ${exportData.length} documents` });
   };
 
@@ -479,7 +511,7 @@ const DatabaseExplorer = () => {
     if (value === null || value === undefined) {
       return <span className="document-field-value null">null</span>;
     }
-    
+
     if (Array.isArray(value)) {
       if (value.length === 0) return <span className="document-field-value array">[]</span>;
       return (
@@ -489,21 +521,21 @@ const DatabaseExplorer = () => {
         </span>
       );
     }
-    
+
     if (typeof value === "object") {
       const entries = Object.entries(value);
       if (entries.length === 0) return <span className="document-field-value object">{"{}"}</span>;
       return <span className="document-field-value object">{"{...}"}</span>;
     }
-    
+
     if (typeof value === "boolean") {
       return <span className="document-field-value boolean">{value.toString()}</span>;
     }
-    
+
     if (typeof value === "number") {
       return <span className="document-field-value number">{value}</span>;
     }
-    
+
     // String
     const strValue = String(value);
     // Truncate long strings
@@ -762,7 +794,7 @@ const DatabaseExplorer = () => {
             onClick={() => setActiveTab("indexes")}
           >
             Indexes
-            <span className="content-tab-badge">{mockIndexes.length}</span>
+            <span className="content-tab-badge">{filteredIndexes.length}</span>
           </div>
           <div
             className={`content-tab ${activeTab === "validation" ? "active" : ""}`}
@@ -800,8 +832,8 @@ const DatabaseExplorer = () => {
                     Filtered
                   </span>
                 )}
-                <button 
-                  className="query-btn query-btn-secondary" 
+                <button
+                  className="query-btn query-btn-secondary"
                   onClick={handleResetFilter}
                   disabled={!activeFilter && filterQuery === "{}"}
                 >
@@ -820,26 +852,26 @@ const DatabaseExplorer = () => {
                 <Plus size={14} />
                 ADD DATA
               </button>
-              <button 
-                className="action-btn action-btn-default" 
+              <button
+                className="action-btn action-btn-default"
                 onClick={handleExportData}
                 disabled={documents.length === 0}
               >
                 <Download size={14} />
                 EXPORT {selectedDocs.size > 0 ? `(${selectedDocs.size})` : ""}
               </button>
-              <button 
+              <button
                 className="action-btn action-btn-default"
                 disabled={selectedDocs.size !== 1}
                 onClick={() => {
-                  const doc = documents.find(d => selectedDocs.has(d.key));
+                  const doc = documents.find((d) => selectedDocs.has(d.key));
                   if (doc) handleEditDoc(doc);
                 }}
               >
                 <Edit2 size={14} />
                 UPDATE
               </button>
-              <button 
+              <button
                 className="action-btn action-btn-danger"
                 disabled={selectedDocs.size === 0}
                 onClick={handleDeleteSelected}
@@ -913,8 +945,8 @@ const DatabaseExplorer = () => {
                 </div>
               ) : (
                 documents.map((doc, index) => (
-                  <div 
-                    key={doc.key || index} 
+                  <div
+                    key={doc.key || index}
                     className={`document-card ${selectedDocs.has(doc.key) ? "selected" : ""}`}
                   >
                     <div className="document-card-header">
@@ -931,29 +963,17 @@ const DatabaseExplorer = () => {
                         <ChevronRight size={14} />
                       </div>
                       <div className="document-card-actions">
-                        <button 
-                          className="document-action-btn" 
-                          title="Edit"
-                          onClick={() => handleEditDoc(doc)}
-                        >
+                        <button className="document-action-btn" title="Edit" onClick={() => handleEditDoc(doc)}>
                           <Edit2 size={14} />
                         </button>
-                        <button 
-                          className="document-action-btn" 
-                          title="Clone"
-                          onClick={() => handleCloneDoc(doc)}
-                        >
+                        <button className="document-action-btn" title="Clone" onClick={() => handleCloneDoc(doc)}>
                           <Copy size={14} />
                         </button>
-                        <button 
-                          className="document-action-btn" 
-                          title="Copy JSON"
-                          onClick={() => handleCopyDoc(doc)}
-                        >
+                        <button className="document-action-btn" title="Copy JSON" onClick={() => handleCopyDoc(doc)}>
                           <Clipboard size={14} />
                         </button>
-                        <button 
-                          className="document-action-btn danger" 
+                        <button
+                          className="document-action-btn danger"
                           title="Delete"
                           onClick={() => handleDeleteDoc(doc)}
                         >
@@ -1030,7 +1050,9 @@ const DatabaseExplorer = () => {
                         </td>
                         <td>
                           <span className="schema-samples">
-                            {field.samples.map((s) => (typeof s === "object" ? JSON.stringify(s) : String(s))).join(", ")}
+                            {field.samples
+                              .map((s) => (typeof s === "object" ? JSON.stringify(s) : String(s)))
+                              .join(", ")}
                           </span>
                         </td>
                       </tr>
@@ -1045,22 +1067,49 @@ const DatabaseExplorer = () => {
         {/* Indexes Tab */}
         {activeTab === "indexes" && (
           <div className="indexes-view">
-            {mockIndexes.map((index) => (
-              <div key={index.name} className="index-card">
-                <div className="index-card-header">
-                  <span className="index-name">{index.name}</span>
-                  <span className="index-stats">{index.documents} documents</span>
-                </div>
-                <div className="index-fields">
-                  <span style={{ color: "var(--text-secondary)", marginRight: 8 }}>Fields:</span>
-                  {index.fields.map((field) => (
-                    <span key={field} className="index-field-badge">
-                      {field}
-                    </span>
-                  ))}
-                </div>
+            {loadingIndexes ? (
+              <div className="data-loading">
+                <RefreshCw size={24} className="spinning" />
+                <span>Loading indexes...</span>
               </div>
-            ))}
+            ) : filteredIndexes.length === 0 ? (
+              <div className="data-empty">
+                <Database size={48} />
+                <h3>No indexes found</h3>
+                <p>
+                  {selectedKey
+                    ? `No indexes found for "${selectedKey}"`
+                    : "RediSearch module may not be installed or no indexes have been created"}
+                </p>
+              </div>
+            ) : (
+              filteredIndexes.map((index) => (
+                <div key={index.name} className="index-card">
+                  <div className="index-card-header">
+                    <span className="index-name">{index.name}</span>
+                    <span className="index-stats">{index.documents} documents</span>
+                  </div>
+                  {index.prefix && (
+                    <div className="index-prefix">
+                      <span style={{ color: "var(--text-secondary)", marginRight: 8 }}>Prefix:</span>
+                      <code>{index.prefix}</code>
+                    </div>
+                  )}
+                  <div className="index-fields">
+                    <span style={{ color: "var(--text-secondary)", marginRight: 8 }}>Fields:</span>
+                    {index.fields && index.fields.length > 0 ? (
+                      index.fields.map((field, idx) => (
+                        <span key={idx} className="index-field-badge">
+                          {typeof field === "object" ? `${field.name} (${field.type})` : field}
+                        </span>
+                      ))
+                    ) : (
+                      <span style={{ color: "var(--text-tertiary)" }}>No fields</span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
 
@@ -1170,13 +1219,7 @@ const DatabaseExplorer = () => {
       />
 
       {/* Toast notifications */}
-      {toast && (
-        <Toast
-          message={toast.message}
-          type={toast.type}
-          onClose={() => setToast(null)}
-        />
-      )}
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
       <style>{`
         @keyframes spin {

@@ -261,6 +261,52 @@ router.get('/:connId/stats', async (req, res) => {
 });
 
 /**
+ * GET /api/redis/:connId/indexes
+ * Get all Redis Search indexes
+ */
+router.get('/:connId/indexes', async (req, res) => {
+  const { connId } = req.params;
+
+  try {
+    const indexes = await redisService.getIndexes(connId);
+
+    res.json({
+      success: true,
+      data: indexes
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting indexes:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get indexes'
+    });
+  }
+});
+
+/**
+ * GET /api/redis/:connId/indexes/:indexName
+ * Get single index info
+ */
+router.get('/:connId/indexes/:indexName', async (req, res) => {
+  const { connId, indexName } = req.params;
+
+  try {
+    const indexInfo = await redisService.getIndexInfo(connId, decodeURIComponent(indexName));
+
+    res.json({
+      success: true,
+      data: indexInfo
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting index info:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get index info'
+    });
+  }
+});
+
+/**
  * POST /api/redis/:connId/disconnect
  * Disconnect from Redis
  */

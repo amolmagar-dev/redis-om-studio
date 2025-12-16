@@ -153,6 +153,34 @@ export async function getSchema(connectionId, prefix, sampleSize = 100) {
 }
 
 /**
+ * Get all Redis Search indexes
+ */
+export async function getIndexes(connectionId) {
+  const response = await fetch(`${API_BASE}/${connectionId}/indexes`);
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch indexes');
+  }
+
+  return data.data;
+}
+
+/**
+ * Get single index info
+ */
+export async function getIndexInfo(connectionId, indexName) {
+  const response = await fetch(`${API_BASE}/${connectionId}/indexes/${encodeURIComponent(indexName)}`);
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch index info');
+  }
+
+  return data.data;
+}
+
+/**
  * Create a new key
  */
 export async function createKey(connectionId, key, value, type = 'auto', ttl = null) {
@@ -268,6 +296,8 @@ export default {
   getStats,
   disconnect,
   getSchema,
+  getIndexes,
+  getIndexInfo,
   createKey,
   updateKey,
   deleteKey,

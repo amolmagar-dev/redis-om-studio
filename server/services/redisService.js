@@ -353,6 +353,142 @@ class RedisService {
   }
 
   /**
+   * Get all Redis Search indexes
+   * Uses FT._LIST to get index names and FT.INFO for details
+   */
+  async getIndexes(connectionId) {
+    const client = await this.getConnection(connectionId);
+
+    try {
+      // Get list of all indexes using FT._LIST
+      const indexNames = await client.sendCommand(["FT._LIST"]);
+
+      if (!indexNames || indexNames.length === 0) {
+        return [];
+      }
+
+      // Get details for each index
+      const indexes = [];
+      for (const indexName of indexNames) {
+        try {
+          const info = await client.sendCommand(["FT.INFO", indexName]);
+
+          // Parse FT.INFO response (it's an array of key-value pairs)
+          const indexInfo = this.parseFtInfo(info);
+
+          indexes.push({
+            name: indexName,
+            prefix: indexInfo.prefix || "",
+            fields: indexInfo.fields || [],
+            documents: indexInfo.numDocs || 0,
+            indexDefinition: indexInfo.indexDefinition || {},
+          });
+        } catch (err) {
+          console.warn(`[Redis] Error getting info for index ${indexName}:`, err.message);
+          // Still include the index but with minimal info
+          indexes.push({
+            name: indexName,
+            prefix: "",
+            fields: [],
+            documents: 0,
+          });
+        }
+      }
+
+      return indexes;
+    } catch (err) {
+      // RediSearch module might not be installed
+      if (err.message.includes("unknown command") || err.message.includes("ERR unknown")) {
+        console.warn("[Redis] RediSearch module not available");
+        return [];
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Parse FT.INFO response into a structured object
+   */
+  parseFtInfo(info) {
+    const result = {
+      fields: [],
+      numDocs: 0,
+      prefix: "",
+      indexDefinition: {},
+    };
+
+    if (!Array.isArray(info)) return result;
+
+    for (let i = 0; i < info.length; i += 2) {
+      const key = info[i];
+      const value = info[i + 1];
+
+      switch (key) {
+        case "index_name":
+          result.indexName = value;
+          break;
+
+        case "num_docs":
+          result.numDocs = parseInt(value, 10) || 0;
+          break;
+
+        case "index_definition":
+          // Parse index definition array
+          if (Array.isArray(value)) {
+            for (let j = 0; j < value.length; j += 2) {
+              const defKey = value[j];
+              const defValue = value[j + 1];
+              result.indexDefinition[defKey] = defValue;
+
+              // Extract prefix(es)
+              if (defKey === "prefixes" && Array.isArray(defValue)) {
+                result.prefix = defValue.join(", ");
+              }
+            }
+          }
+          break;
+
+        case "attributes":
+          // Parse field definitions
+          if (Array.isArray(value)) {
+            for (const fieldDef of value) {
+              if (Array.isArray(fieldDef)) {
+                // Each field is an array like ["identifier", "name", "type", "TEXT", ...]
+                const fieldInfo = {};
+                for (let k = 0; k < fieldDef.length; k += 2) {
+                  fieldInfo[fieldDef[k]] = fieldDef[k + 1];
+                }
+                result.fields.push({
+                  name: fieldInfo.identifier || fieldInfo.attribute || "",
+                  type: fieldInfo.type || "TEXT",
+                  sortable: fieldInfo.SORTABLE === true,
+                  noindex: fieldInfo.NOINDEX === true,
+                });
+              }
+            }
+          }
+          break;
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Get single index info
+   */
+  async getIndexInfo(connectionId, indexName) {
+    const client = await this.getConnection(connectionId);
+
+    try {
+      const info = await client.sendCommand(["FT.INFO", indexName]);
+      return this.parseFtInfo(info);
+    } catch (err) {
+      throw new Error(`Index "${indexName}" not found or RediSearch not available`);
+    }
+  }
+
+  /**
    * Get documents (values) for keys matching a prefix
    */
   async getDocuments(connectionId, prefix, page = 1, limit = 20, filter = null) {
