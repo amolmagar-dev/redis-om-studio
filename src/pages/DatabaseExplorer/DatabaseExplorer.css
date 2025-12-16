@@ -571,8 +571,24 @@
   color: var(--text-primary);
 }
 
-.action-btn-default:hover {
+.action-btn-default:hover:not(:disabled) {
   background: var(--bg-tertiary);
+}
+
+.action-btn-danger {
+  background: transparent;
+  border: 1px solid var(--status-error);
+  color: var(--status-error);
+}
+
+.action-btn-danger:hover:not(:disabled) {
+  background: var(--status-error);
+  color: white;
+}
+
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .action-spacer {
@@ -664,6 +680,19 @@
 
 .document-card:hover {
   border-color: var(--border-hover);
+}
+
+.document-card.selected {
+  border-color: var(--brand-red);
+  background: rgba(220, 38, 38, 0.05);
+}
+
+.document-checkbox {
+  width: 16px;
+  height: 16px;
+  margin-right: var(--space-2);
+  cursor: pointer;
+  accent-color: var(--brand-red);
 }
 
 .document-card-header {
@@ -1179,5 +1208,25 @@
   font-size: var(--text-sm);
   color: var(--text-secondary);
   margin: 0;
+}
+
+.btn-add-first {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
+  background: var(--status-success);
+  border: none;
+  border-radius: var(--radius-sm);
+  color: white;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.btn-add-first:hover {
+  background: #256a29;
 }
 

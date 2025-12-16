@@ -422,6 +422,193 @@ class RedisService {
   }
 
   /**
+   * Create or update a key with the given value
+   * Automatically detects the best storage type based on value
+   */
+  async setKeyValue(connectionId, keyName, value, type = "auto", ttl = null) {
+    const client = await this.getConnection(connectionId);
+
+    // Determine the type to use
+    let effectiveType = type;
+    if (type === "auto") {
+      if (typeof value === "object" && value !== null) {
+        // Use JSON for objects/arrays
+        effectiveType = "json";
+      } else {
+        effectiveType = "string";
+      }
+    }
+
+    // Set the value based on type
+    switch (effectiveType) {
+      case "json":
+        // Use RedisJSON
+        try {
+          await client.json.set(keyName, "$", value);
+        } catch (err) {
+          // Fallback to string if JSON module not available
+          await client.set(keyName, JSON.stringify(value));
+        }
+        break;
+
+      case "hash":
+        // Flatten object to hash fields
+        if (typeof value === "object" && !Array.isArray(value)) {
+          await client.del(keyName); // Clear existing hash
+          const hashData = {};
+          for (const [k, v] of Object.entries(value)) {
+            hashData[k] = typeof v === "object" ? JSON.stringify(v) : String(v);
+          }
+          await client.hSet(keyName, hashData);
+        } else {
+          throw new Error("Hash type requires an object value");
+        }
+        break;
+
+      case "string":
+      default:
+        const strValue = typeof value === "object" ? JSON.stringify(value) : String(value);
+        await client.set(keyName, strValue);
+        break;
+    }
+
+    // Set TTL if provided
+    if (ttl && ttl > 0) {
+      await client.expire(keyName, ttl);
+    }
+
+    return await this.getKeyValue(connectionId, keyName);
+  }
+
+  /**
+   * Update a specific field in a JSON document
+   */
+  async updateJsonField(connectionId, keyName, path, value) {
+    const client = await this.getConnection(connectionId);
+
+    // Get key type
+    const type = await client.type(keyName);
+
+    if (type === "ReJSON-RL") {
+      // Use JSON.SET with path
+      const jsonPath = path.startsWith("$") ? path : `$.${path}`;
+      await client.json.set(keyName, jsonPath, value);
+    } else if (type === "hash") {
+      // For hash, use HSET
+      const strValue = typeof value === "object" ? JSON.stringify(value) : String(value);
+      await client.hSet(keyName, path, strValue);
+    } else {
+      throw new Error(`Cannot update field in type: ${type}`);
+    }
+
+    return await this.getKeyValue(connectionId, keyName);
+  }
+
+  /**
+   * Delete one or more keys
+   */
+  async deleteKeys(connectionId, keyNames) {
+    const client = await this.getConnection(connectionId);
+
+    const keysArray = Array.isArray(keyNames) ? keyNames : [keyNames];
+    const deleted = await client.del(keysArray);
+
+    return {
+      deleted,
+      keys: keysArray,
+    };
+  }
+
+  /**
+   * Clone a key to a new key name
+   */
+  async cloneKey(connectionId, sourceKey, targetKey) {
+    const client = await this.getConnection(connectionId);
+
+    // Check if target already exists
+    const exists = await client.exists(targetKey);
+    if (exists) {
+      throw new Error(`Target key "${targetKey}" already exists`);
+    }
+
+    // Get source value
+    const source = await this.getKeyValue(connectionId, sourceKey);
+    if (!source) {
+      throw new Error(`Source key "${sourceKey}" not found`);
+    }
+
+    // Copy based on type
+    switch (source.type) {
+      case "ReJSON-RL":
+        await client.json.set(targetKey, "$", source.value);
+        break;
+
+      case "hash":
+        await client.hSet(targetKey, source.value);
+        break;
+
+      case "string":
+        const strValue = typeof source.value === "object" ? JSON.stringify(source.value) : String(source.value);
+        await client.set(targetKey, strValue);
+        break;
+
+      case "list":
+        if (Array.isArray(source.value) && source.value.length > 0) {
+          await client.rPush(targetKey, source.value);
+        }
+        break;
+
+      case "set":
+        if (Array.isArray(source.value) && source.value.length > 0) {
+          await client.sAdd(targetKey, source.value);
+        }
+        break;
+
+      default:
+        throw new Error(`Cannot clone type: ${source.type}`);
+    }
+
+    // Copy TTL if set
+    if (source.ttl > 0) {
+      await client.expire(targetKey, source.ttl);
+    }
+
+    return await this.getKeyValue(connectionId, targetKey);
+  }
+
+  /**
+   * Rename a key
+   */
+  async renameKey(connectionId, oldKey, newKey) {
+    const client = await this.getConnection(connectionId);
+
+    // Check if new key already exists
+    const exists = await client.exists(newKey);
+    if (exists) {
+      throw new Error(`Key "${newKey}" already exists`);
+    }
+
+    await client.rename(oldKey, newKey);
+    return await this.getKeyValue(connectionId, newKey);
+  }
+
+  /**
+   * Set TTL for a key
+   */
+  async setKeyTTL(connectionId, keyName, ttl) {
+    const client = await this.getConnection(connectionId);
+
+    if (ttl <= 0) {
+      // Remove TTL
+      await client.persist(keyName);
+    } else {
+      await client.expire(keyName, ttl);
+    }
+
+    return { key: keyName, ttl };
+  }
+
+  /**
    * Check if a document matches a filter query
    * Supports MongoDB-like query syntax:
    * - { "field": "value" } - exact match

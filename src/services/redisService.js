@@ -152,6 +152,112 @@ export async function getSchema(connectionId, prefix, sampleSize = 100) {
   return data.data;
 }
 
+/**
+ * Create a new key
+ */
+export async function createKey(connectionId, key, value, type = 'auto', ttl = null) {
+  const response = await fetch(`${API_BASE}/${connectionId}/key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key, value, type, ttl })
+  });
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to create key');
+  }
+
+  return data.data;
+}
+
+/**
+ * Update a key
+ */
+export async function updateKey(connectionId, key, value, type = 'auto', ttl = null) {
+  const response = await fetch(`${API_BASE}/${connectionId}/key/${encodeURIComponent(key)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value, type, ttl })
+  });
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to update key');
+  }
+
+  return data.data;
+}
+
+/**
+ * Delete a key
+ */
+export async function deleteKey(connectionId, key) {
+  const response = await fetch(`${API_BASE}/${connectionId}/key/${encodeURIComponent(key)}`, {
+    method: 'DELETE'
+  });
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to delete key');
+  }
+
+  return data.data;
+}
+
+/**
+ * Delete multiple keys
+ */
+export async function deleteKeys(connectionId, keys) {
+  const response = await fetch(`${API_BASE}/${connectionId}/keys/delete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ keys })
+  });
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to delete keys');
+  }
+
+  return data.data;
+}
+
+/**
+ * Clone a key
+ */
+export async function cloneKey(connectionId, sourceKey, targetKey) {
+  const response = await fetch(`${API_BASE}/${connectionId}/key/${encodeURIComponent(sourceKey)}/clone`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targetKey })
+  });
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to clone key');
+  }
+
+  return data.data;
+}
+
+/**
+ * Rename a key
+ */
+export async function renameKey(connectionId, oldKey, newKey) {
+  const response = await fetch(`${API_BASE}/${connectionId}/key/${encodeURIComponent(oldKey)}/rename`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ newKey })
+  });
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to rename key');
+  }
+
+  return data.data;
+}
+
 export default {
   getKeys,
   getKeysByPrefix,
@@ -161,6 +267,12 @@ export default {
   getServerInfo,
   getStats,
   disconnect,
-  getSchema
+  getSchema,
+  createKey,
+  updateKey,
+  deleteKey,
+  deleteKeys,
+  cloneKey,
+  renameKey
 };
 

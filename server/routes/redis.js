@@ -283,5 +283,180 @@ router.post('/:connId/disconnect', async (req, res) => {
   }
 });
 
+/**
+ * POST /api/redis/:connId/key
+ * Create or update a key
+ */
+router.post('/:connId/key', async (req, res) => {
+  const { connId } = req.params;
+  const { key, value, type = 'auto', ttl } = req.body;
+
+  if (!key) {
+    return res.status(400).json({
+      success: false,
+      message: 'Key name is required'
+    });
+  }
+
+  try {
+    const result = await redisService.setKeyValue(connId, key, value, type, ttl);
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error setting key:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to set key'
+    });
+  }
+});
+
+/**
+ * PUT /api/redis/:connId/key/:keyName
+ * Update a key value
+ */
+router.put('/:connId/key/:keyName', async (req, res) => {
+  const { connId, keyName } = req.params;
+  const { value, type = 'auto', ttl } = req.body;
+
+  try {
+    const decodedKey = decodeURIComponent(keyName);
+    const result = await redisService.setKeyValue(connId, decodedKey, value, type, ttl);
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error updating key:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to update key'
+    });
+  }
+});
+
+/**
+ * DELETE /api/redis/:connId/key/:keyName
+ * Delete a key
+ */
+router.delete('/:connId/key/:keyName', async (req, res) => {
+  const { connId, keyName } = req.params;
+
+  try {
+    const decodedKey = decodeURIComponent(keyName);
+    const result = await redisService.deleteKeys(connId, decodedKey);
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error deleting key:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to delete key'
+    });
+  }
+});
+
+/**
+ * POST /api/redis/:connId/keys/delete
+ * Delete multiple keys
+ */
+router.post('/:connId/keys/delete', async (req, res) => {
+  const { connId } = req.params;
+  const { keys } = req.body;
+
+  if (!keys || !Array.isArray(keys) || keys.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Keys array is required'
+    });
+  }
+
+  try {
+    const result = await redisService.deleteKeys(connId, keys);
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error deleting keys:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to delete keys'
+    });
+  }
+});
+
+/**
+ * POST /api/redis/:connId/key/:keyName/clone
+ * Clone a key
+ */
+router.post('/:connId/key/:keyName/clone', async (req, res) => {
+  const { connId, keyName } = req.params;
+  const { targetKey } = req.body;
+
+  if (!targetKey) {
+    return res.status(400).json({
+      success: false,
+      message: 'Target key name is required'
+    });
+  }
+
+  try {
+    const decodedKey = decodeURIComponent(keyName);
+    const result = await redisService.cloneKey(connId, decodedKey, targetKey);
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error cloning key:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to clone key'
+    });
+  }
+});
+
+/**
+ * POST /api/redis/:connId/key/:keyName/rename
+ * Rename a key
+ */
+router.post('/:connId/key/:keyName/rename', async (req, res) => {
+  const { connId, keyName } = req.params;
+  const { newKey } = req.body;
+
+  if (!newKey) {
+    return res.status(400).json({
+      success: false,
+      message: 'New key name is required'
+    });
+  }
+
+  try {
+    const decodedKey = decodeURIComponent(keyName);
+    const result = await redisService.renameKey(connId, decodedKey, newKey);
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error renaming key:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to rename key'
+    });
+  }
+});
+
 export default router;
 

@@ -37,6 +37,9 @@ import {
 import * as redisService from "../../services/redisService";
 import { useConnectionContext } from "../../context/ConnectionContext";
 import { mockIndexes } from "../../mock/databaseMockData";
+import DataModal from "../../components/DataModal/DataModal";
+import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
+import Toast from "../../components/Toast";
 import "./DatabaseExplorer.css";
 
 const DatabaseExplorer = () => {
@@ -93,6 +96,17 @@ const DatabaseExplorer = () => {
     },
     { type: "status", text: "Connecting..." },
   ]);
+
+  // Modal State
+  const [dataModalOpen, setDataModalOpen] = useState(false);
+  const [dataModalMode, setDataModalMode] = useState("add"); // 'add' | 'edit' | 'clone'
+  const [editingDoc, setEditingDoc] = useState(null);
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null); // { key: string } | { keys: string[] }
+  const [toast, setToast] = useState(null);
+
+  // Selection state for bulk operations
+  const [selectedDocs, setSelectedDocs] = useState(new Set());
 
   // Fetch keys on mount
   useEffect(() => {
@@ -324,6 +338,140 @@ const DatabaseExplorer = () => {
       e.preventDefault();
       handleApplyFilter();
     }
+  };
+
+  // ============================================
+  // CRUD OPERATIONS
+  // ============================================
+
+  // Open add data modal
+  const handleAddData = () => {
+    setDataModalMode("add");
+    setEditingDoc(null);
+    setDataModalOpen(true);
+  };
+
+  // Open edit modal for a document
+  const handleEditDoc = (doc) => {
+    setDataModalMode("edit");
+    setEditingDoc(doc);
+    setDataModalOpen(true);
+  };
+
+  // Open clone modal for a document
+  const handleCloneDoc = (doc) => {
+    setDataModalMode("clone");
+    setEditingDoc(doc);
+    setDataModalOpen(true);
+  };
+
+  // Copy document value to clipboard
+  const handleCopyDoc = async (doc) => {
+    try {
+      const jsonString = JSON.stringify(doc.value, null, 2);
+      await navigator.clipboard.writeText(jsonString);
+      setToast({ type: "success", message: "Copied to clipboard" });
+    } catch (err) {
+      setToast({ type: "error", message: "Failed to copy to clipboard" });
+    }
+  };
+
+  // Open delete confirmation for a single document
+  const handleDeleteDoc = (doc) => {
+    setDeleteTarget({ key: doc.key });
+    setConfirmModalOpen(true);
+  };
+
+  // Open delete confirmation for selected documents
+  const handleDeleteSelected = () => {
+    if (selectedDocs.size === 0) return;
+    setDeleteTarget({ keys: Array.from(selectedDocs) });
+    setConfirmModalOpen(true);
+  };
+
+  // Save document (create or update)
+  const handleSaveDoc = async (keyName, value) => {
+    try {
+      if (dataModalMode === "add" || dataModalMode === "clone") {
+        await redisService.createKey(connectionId, keyName, value);
+        setToast({ type: "success", message: `Created ${keyName}` });
+      } else {
+        await redisService.updateKey(connectionId, keyName, value);
+        setToast({ type: "success", message: `Updated ${keyName}` });
+      }
+      // Refresh documents
+      fetchDocuments(selectedKey, activeFilter);
+      fetchKeys(); // Refresh keys to update counts
+    } catch (err) {
+      setToast({ type: "error", message: err.message });
+      throw err; // Re-throw to keep modal open
+    }
+  };
+
+  // Confirm delete
+  const handleConfirmDelete = async () => {
+    try {
+      if (deleteTarget.key) {
+        await redisService.deleteKey(connectionId, deleteTarget.key);
+        setToast({ type: "success", message: `Deleted ${deleteTarget.key}` });
+      } else if (deleteTarget.keys) {
+        await redisService.deleteKeys(connectionId, deleteTarget.keys);
+        setToast({ type: "success", message: `Deleted ${deleteTarget.keys.length} documents` });
+        setSelectedDocs(new Set()); // Clear selection
+      }
+      setConfirmModalOpen(false);
+      setDeleteTarget(null);
+      // Refresh
+      fetchDocuments(selectedKey, activeFilter);
+      fetchKeys();
+    } catch (err) {
+      setToast({ type: "error", message: err.message });
+    }
+  };
+
+  // Toggle document selection
+  const toggleDocSelection = (docKey) => {
+    const newSelected = new Set(selectedDocs);
+    if (newSelected.has(docKey)) {
+      newSelected.delete(docKey);
+    } else {
+      newSelected.add(docKey);
+    }
+    setSelectedDocs(newSelected);
+  };
+
+  // Select/deselect all documents
+  const toggleSelectAll = () => {
+    if (selectedDocs.size === documents.length) {
+      setSelectedDocs(new Set());
+    } else {
+      setSelectedDocs(new Set(documents.map((d) => d.key)));
+    }
+  };
+
+  // Export documents as JSON
+  const handleExportData = () => {
+    const dataToExport = selectedDocs.size > 0 
+      ? documents.filter((d) => selectedDocs.has(d.key))
+      : documents;
+    
+    const exportData = dataToExport.map((d) => ({
+      key: d.key,
+      type: d.type,
+      value: d.value,
+    }));
+    
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${selectedKey || "redis-export"}-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    setToast({ type: "success", message: `Exported ${exportData.length} documents` });
   };
 
   // Render a JSON value recursively
@@ -668,23 +816,36 @@ const DatabaseExplorer = () => {
 
             {/* Action Bar */}
             <div className="action-bar">
-              <button className="action-btn action-btn-add">
+              <button className="action-btn action-btn-add" onClick={handleAddData}>
                 <Plus size={14} />
                 ADD DATA
-                <ChevronDown size={14} />
               </button>
-              <button className="action-btn action-btn-default">
+              <button 
+                className="action-btn action-btn-default" 
+                onClick={handleExportData}
+                disabled={documents.length === 0}
+              >
                 <Download size={14} />
-                EXPORT DATA
-                <ChevronDown size={14} />
+                EXPORT {selectedDocs.size > 0 ? `(${selectedDocs.size})` : ""}
               </button>
-              <button className="action-btn action-btn-default">
+              <button 
+                className="action-btn action-btn-default"
+                disabled={selectedDocs.size !== 1}
+                onClick={() => {
+                  const doc = documents.find(d => selectedDocs.has(d.key));
+                  if (doc) handleEditDoc(doc);
+                }}
+              >
                 <Edit2 size={14} />
                 UPDATE
               </button>
-              <button className="action-btn action-btn-default">
+              <button 
+                className="action-btn action-btn-danger"
+                disabled={selectedDocs.size === 0}
+                onClick={handleDeleteSelected}
+              >
                 <Trash2 size={14} />
-                DELETE
+                DELETE {selectedDocs.size > 0 ? `(${selectedDocs.size})` : ""}
               </button>
 
               <div className="action-spacer" />
@@ -744,12 +905,25 @@ const DatabaseExplorer = () => {
                 <div className="data-empty">
                   <Database size={48} />
                   <h3>No documents found</h3>
-                  <p>Select a key group from the left panel</p>
+                  <p>Select a key group from the left panel or add a new document</p>
+                  <button className="btn-add-first" onClick={handleAddData}>
+                    <Plus size={16} />
+                    Add Document
+                  </button>
                 </div>
               ) : (
                 documents.map((doc, index) => (
-                  <div key={doc.key || index} className="document-card">
+                  <div 
+                    key={doc.key || index} 
+                    className={`document-card ${selectedDocs.has(doc.key) ? "selected" : ""}`}
+                  >
                     <div className="document-card-header">
+                      <input
+                        type="checkbox"
+                        className="document-checkbox"
+                        checked={selectedDocs.has(doc.key)}
+                        onChange={() => toggleDocSelection(doc.key)}
+                      />
                       <div
                         className={`document-expand-btn ${expandedDocs[doc.key] ? "expanded" : ""}`}
                         onClick={() => toggleDocExpand(doc.key)}
@@ -757,16 +931,32 @@ const DatabaseExplorer = () => {
                         <ChevronRight size={14} />
                       </div>
                       <div className="document-card-actions">
-                        <button className="document-action-btn" title="Edit">
+                        <button 
+                          className="document-action-btn" 
+                          title="Edit"
+                          onClick={() => handleEditDoc(doc)}
+                        >
                           <Edit2 size={14} />
                         </button>
-                        <button className="document-action-btn" title="Clone">
+                        <button 
+                          className="document-action-btn" 
+                          title="Clone"
+                          onClick={() => handleCloneDoc(doc)}
+                        >
                           <Copy size={14} />
                         </button>
-                        <button className="document-action-btn" title="Copy">
+                        <button 
+                          className="document-action-btn" 
+                          title="Copy JSON"
+                          onClick={() => handleCopyDoc(doc)}
+                        >
                           <Clipboard size={14} />
                         </button>
-                        <button className="document-action-btn danger" title="Delete">
+                        <button 
+                          className="document-action-btn danger" 
+                          title="Delete"
+                          onClick={() => handleDeleteDoc(doc)}
+                        >
                           <Trash2 size={14} />
                         </button>
                       </div>
@@ -946,6 +1136,47 @@ const DatabaseExplorer = () => {
           Profiler
         </div>
       </footer>
+
+      {/* Data Modal (Add/Edit/Clone) */}
+      <DataModal
+        isOpen={dataModalOpen}
+        onClose={() => {
+          setDataModalOpen(false);
+          setEditingDoc(null);
+        }}
+        onSave={handleSaveDoc}
+        mode={dataModalMode}
+        initialKey={editingDoc?.key || ""}
+        initialValue={editingDoc?.value || null}
+        prefix={selectedKey || ""}
+      />
+
+      {/* Confirm Delete Modal */}
+      <ConfirmModal
+        isOpen={confirmModalOpen}
+        onClose={() => {
+          setConfirmModalOpen(false);
+          setDeleteTarget(null);
+        }}
+        onConfirm={handleConfirmDelete}
+        title="Delete Document(s)"
+        message={
+          deleteTarget?.keys
+            ? `Are you sure you want to delete ${deleteTarget.keys.length} document(s)? This action cannot be undone.`
+            : `Are you sure you want to delete "${deleteTarget?.key}"? This action cannot be undone.`
+        }
+        confirmText="Delete"
+        type="danger"
+      />
+
+      {/* Toast notifications */}
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
+      )}
 
       <style>{`
         @keyframes spin {
