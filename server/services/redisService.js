@@ -355,7 +355,7 @@ class RedisService {
   /**
    * Get documents (values) for keys matching a prefix
    */
-  async getDocuments(connectionId, prefix, page = 1, limit = 20) {
+  async getDocuments(connectionId, prefix, page = 1, limit = 20, filter = null) {
     const client = await this.getConnection(connectionId);
 
     // Get all keys matching prefix
@@ -370,9 +370,34 @@ class RedisService {
       }
     }
 
-    const total = allKeys.length;
+    // If there's a filter, we need to fetch all documents and filter them
+    // This is not optimal for large datasets, but works for reasonable sizes
+    if (filter && Object.keys(filter).length > 0) {
+      const allDocuments = [];
+      for (const keyName of allKeys) {
+        const doc = await this.getKeyValue(connectionId, keyName);
+        if (doc && this.matchesFilter(doc, filter)) {
+          allDocuments.push(doc);
+        }
+      }
 
-    // Paginate
+      const total = allDocuments.length;
+      const start = (page - 1) * limit;
+      const end = start + limit;
+      const paginatedDocs = allDocuments.slice(start, end);
+
+      return {
+        documents: paginatedDocs,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+        filtered: true,
+      };
+    }
+
+    // No filter - use pagination on keys
+    const total = allKeys.length;
     const start = (page - 1) * limit;
     const end = start + limit;
     const pageKeys = allKeys.slice(start, end);
@@ -392,7 +417,182 @@ class RedisService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+      filtered: false,
     };
+  }
+
+  /**
+   * Check if a document matches a filter query
+   * Supports MongoDB-like query syntax:
+   * - { "field": "value" } - exact match
+   * - { "field": { "$eq": "value" } } - explicit equality
+   * - { "field": { "$ne": "value" } } - not equal
+   * - { "field": { "$gt": 10 } } - greater than
+   * - { "field": { "$gte": 10 } } - greater than or equal
+   * - { "field": { "$lt": 10 } } - less than
+   * - { "field": { "$lte": 10 } } - less than or equal
+   * - { "field": { "$contains": "substring" } } - contains substring (case-insensitive)
+   * - { "field": { "$startsWith": "prefix" } } - starts with (case-insensitive)
+   * - { "field": { "$endsWith": "suffix" } } - ends with (case-insensitive)
+   * - { "field": { "$regex": "pattern" } } - regex match
+   * - { "field": { "$in": [1, 2, 3] } } - value in array
+   * - { "field": { "$nin": [1, 2, 3] } } - value not in array
+   * - { "field": { "$exists": true } } - field exists
+   */
+  matchesFilter(doc, filter) {
+    // Get the document value to match against
+    const docValue = doc.value;
+
+    // If value is null/undefined, can only match $exists: false
+    if (docValue === null || docValue === undefined) {
+      for (const [field, condition] of Object.entries(filter)) {
+        if (typeof condition === "object" && condition.$exists === false) {
+          continue;
+        }
+        return false;
+      }
+      return true;
+    }
+
+    // For each filter condition
+    for (const [field, condition] of Object.entries(filter)) {
+      const fieldValue = this.getFieldValue(docValue, field);
+
+      // Handle operator objects
+      if (typeof condition === "object" && condition !== null && !Array.isArray(condition)) {
+        for (const [operator, operand] of Object.entries(condition)) {
+          if (!this.evaluateOperator(fieldValue, operator, operand)) {
+            return false;
+          }
+        }
+      } else {
+        // Simple equality check
+        if (!this.valuesEqual(fieldValue, condition)) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Get nested field value using dot notation
+   * e.g., "user.name" -> doc.user.name
+   */
+  getFieldValue(obj, path) {
+    if (obj === null || obj === undefined) return undefined;
+
+    const parts = path.split(".");
+    let current = obj;
+
+    for (const part of parts) {
+      if (current === null || current === undefined) return undefined;
+      if (typeof current !== "object") return undefined;
+      current = current[part];
+    }
+
+    return current;
+  }
+
+  /**
+   * Evaluate a filter operator
+   */
+  evaluateOperator(fieldValue, operator, operand) {
+    switch (operator) {
+      case "$eq":
+        return this.valuesEqual(fieldValue, operand);
+
+      case "$ne":
+        return !this.valuesEqual(fieldValue, operand);
+
+      case "$gt":
+        return fieldValue !== undefined && fieldValue > operand;
+
+      case "$gte":
+        return fieldValue !== undefined && fieldValue >= operand;
+
+      case "$lt":
+        return fieldValue !== undefined && fieldValue < operand;
+
+      case "$lte":
+        return fieldValue !== undefined && fieldValue <= operand;
+
+      case "$contains":
+        if (typeof fieldValue !== "string") return false;
+        return fieldValue.toLowerCase().includes(String(operand).toLowerCase());
+
+      case "$startsWith":
+        if (typeof fieldValue !== "string") return false;
+        return fieldValue.toLowerCase().startsWith(String(operand).toLowerCase());
+
+      case "$endsWith":
+        if (typeof fieldValue !== "string") return false;
+        return fieldValue.toLowerCase().endsWith(String(operand).toLowerCase());
+
+      case "$regex":
+        if (typeof fieldValue !== "string") return false;
+        try {
+          const regex = new RegExp(operand, "i");
+          return regex.test(fieldValue);
+        } catch {
+          return false;
+        }
+
+      case "$in":
+        if (!Array.isArray(operand)) return false;
+        return operand.some((item) => this.valuesEqual(fieldValue, item));
+
+      case "$nin":
+        if (!Array.isArray(operand)) return true;
+        return !operand.some((item) => this.valuesEqual(fieldValue, item));
+
+      case "$exists":
+        return operand ? fieldValue !== undefined : fieldValue === undefined;
+
+      default:
+        // Unknown operator, treat as nested field match
+        return false;
+    }
+  }
+
+  /**
+   * Compare two values for equality
+   */
+  valuesEqual(a, b) {
+    if (a === b) return true;
+    if (a === undefined || b === undefined) return false;
+    if (a === null || b === null) return a === b;
+
+    // String comparison (case-insensitive for strings)
+    if (typeof a === "string" && typeof b === "string") {
+      return a.toLowerCase() === b.toLowerCase();
+    }
+
+    // Number comparison (handle string numbers)
+    if (typeof a === "number" || typeof b === "number") {
+      const numA = Number(a);
+      const numB = Number(b);
+      if (!isNaN(numA) && !isNaN(numB)) {
+        return numA === numB;
+      }
+    }
+
+    // Array comparison
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (a.length !== b.length) return false;
+      return a.every((item, index) => this.valuesEqual(item, b[index]));
+    }
+
+    // Object comparison
+    if (typeof a === "object" && typeof b === "object") {
+      const keysA = Object.keys(a);
+      const keysB = Object.keys(b);
+      if (keysA.length !== keysB.length) return false;
+      return keysA.every((key) => this.valuesEqual(a[key], b[key]));
+    }
+
+    return false;
   }
 }
 

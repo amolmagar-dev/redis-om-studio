@@ -63,6 +63,9 @@ const DatabaseExplorer = () => {
   const [expandedDocs, setExpandedDocs] = useState({});
   const [searchQuery, setSearchQuery] = useState("");
   const [filterQuery, setFilterQuery] = useState("{}");
+  const [activeFilter, setActiveFilter] = useState(null); // The currently applied filter
+  const [filterError, setFilterError] = useState(null);
+  const [isFiltered, setIsFiltered] = useState(false);
   const [viewMode, setViewMode] = useState("list");
   const [keysPanelWidth, setKeysPanelWidth] = useState(280);
   const [isResizing, setIsResizing] = useState(false);
@@ -95,12 +98,12 @@ const DatabaseExplorer = () => {
     fetchStats();
   }, [connectionId]);
 
-  // Fetch documents when key is selected
+  // Fetch documents when key is selected or filter changes
   useEffect(() => {
     if (selectedKey) {
-      fetchDocuments(selectedKey);
+      fetchDocuments(selectedKey, activeFilter);
     }
-  }, [selectedKey, page]);
+  }, [selectedKey, page, activeFilter]);
 
   // Update CLI on connection
   useEffect(() => {
@@ -143,16 +146,18 @@ const DatabaseExplorer = () => {
     }
   };
 
-  const fetchDocuments = async (prefix) => {
+  const fetchDocuments = async (prefix, filter = null) => {
     setLoadingDocs(true);
     try {
-      const data = await redisService.getDocuments(connectionId, prefix, page, limit);
+      const data = await redisService.getDocuments(connectionId, prefix, page, limit, filter);
       setDocuments(data.documents || []);
       setTotalDocs(data.total || 0);
       setTotalPages(data.totalPages || 1);
+      setIsFiltered(data.filtered || false);
     } catch (err) {
       console.error("Failed to fetch documents:", err);
       setDocuments([]);
+      setTotalDocs(0);
     } finally {
       setLoadingDocs(false);
     }
@@ -233,7 +238,69 @@ const DatabaseExplorer = () => {
   const handleRefresh = () => {
     fetchKeys();
     if (selectedKey) {
-      fetchDocuments(selectedKey);
+      fetchDocuments(selectedKey, activeFilter);
+    }
+  };
+
+  // Parse and validate filter query
+  const parseFilterQuery = (query) => {
+    const trimmed = query.trim();
+    
+    // Empty or just braces means no filter
+    if (!trimmed || trimmed === "{}" || trimmed === "{ }") {
+      return { valid: true, filter: null };
+    }
+
+    try {
+      const parsed = JSON.parse(trimmed);
+      
+      // Must be an object
+      if (typeof parsed !== "object" || Array.isArray(parsed) || parsed === null) {
+        return { valid: false, error: "Filter must be a JSON object" };
+      }
+
+      return { valid: true, filter: parsed };
+    } catch (e) {
+      return { valid: false, error: `Invalid JSON: ${e.message}` };
+    }
+  };
+
+  // Apply filter
+  const handleApplyFilter = () => {
+    const { valid, filter, error } = parseFilterQuery(filterQuery);
+    
+    if (!valid) {
+      setFilterError(error);
+      return;
+    }
+
+    setFilterError(null);
+    setActiveFilter(filter);
+    setPage(1); // Reset to first page when filter changes
+  };
+
+  // Reset filter
+  const handleResetFilter = () => {
+    setFilterQuery("{}");
+    setFilterError(null);
+    setActiveFilter(null);
+    setPage(1);
+  };
+
+  // Handle filter input change
+  const handleFilterChange = (e) => {
+    setFilterQuery(e.target.value);
+    // Clear error when typing
+    if (filterError) {
+      setFilterError(null);
+    }
+  };
+
+  // Handle Enter key in filter input
+  const handleFilterKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleApplyFilter();
     }
   };
 
@@ -539,21 +606,40 @@ const DatabaseExplorer = () => {
         {activeTab === "documents" && (
           <>
             <div className="query-bar">
-              <div className="query-filter">
+              <div className={`query-filter ${filterError ? "error" : ""} ${activeFilter ? "active" : ""}`}>
                 <Filter size={14} className="query-filter-icon" />
                 <input
                   type="text"
                   className="query-filter-input"
                   value={filterQuery}
-                  onChange={(e) => setFilterQuery(e.target.value)}
-                  placeholder="{ }"
+                  onChange={handleFilterChange}
+                  onKeyDown={handleFilterKeyDown}
+                  placeholder='{ "field": "value" }'
                 />
               </div>
               <div className="query-actions">
-                <span style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>Generate query ✨</span>
-                <button className="query-btn query-btn-secondary">Explain</button>
-                <button className="query-btn query-btn-secondary">Reset</button>
-                <button className="query-btn query-btn-primary">Find</button>
+                {filterError && (
+                  <span className="filter-error" title={filterError}>
+                    <AlertCircle size={14} />
+                    Invalid filter
+                  </span>
+                )}
+                {isFiltered && !filterError && (
+                  <span className="filter-active">
+                    <Check size={14} />
+                    Filtered
+                  </span>
+                )}
+                <button 
+                  className="query-btn query-btn-secondary" 
+                  onClick={handleResetFilter}
+                  disabled={!activeFilter && filterQuery === "{}"}
+                >
+                  Reset
+                </button>
+                <button className="query-btn query-btn-primary" onClick={handleApplyFilter}>
+                  Find
+                </button>
                 <button className="query-btn query-btn-secondary">Options ▾</button>
               </div>
             </div>

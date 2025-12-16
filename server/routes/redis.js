@@ -71,18 +71,36 @@ router.get('/:connId/keys/:prefix', async (req, res) => {
 
 /**
  * GET /api/redis/:connId/documents/:prefix
- * Get documents (values) for a prefix with pagination
+ * Get documents (values) for a prefix with pagination and optional filter
  */
 router.get('/:connId/documents/:prefix', async (req, res) => {
   const { connId, prefix } = req.params;
-  const { page = 1, limit = 20 } = req.query;
+  const { page = 1, limit = 20, filter } = req.query;
 
   try {
+    // Parse filter if provided as JSON string
+    let parsedFilter = null;
+    if (filter) {
+      try {
+        parsedFilter = JSON.parse(filter);
+        // Validate filter is an object
+        if (typeof parsedFilter !== 'object' || Array.isArray(parsedFilter)) {
+          throw new Error('Filter must be a JSON object');
+        }
+      } catch (e) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid filter format: ${e.message}`
+        });
+      }
+    }
+
     const result = await redisService.getDocuments(
       connId, 
       prefix, 
       parseInt(page), 
-      parseInt(limit)
+      parseInt(limit),
+      parsedFilter
     );
 
     res.json({
@@ -94,6 +112,44 @@ router.get('/:connId/documents/:prefix', async (req, res) => {
     res.status(500).json({
       success: false,
       message: error.message || 'Failed to get documents'
+    });
+  }
+});
+
+/**
+ * POST /api/redis/:connId/documents/:prefix/filter
+ * Get filtered documents with complex filter queries
+ */
+router.post('/:connId/documents/:prefix/filter', async (req, res) => {
+  const { connId, prefix } = req.params;
+  const { page = 1, limit = 20, filter = {} } = req.body;
+
+  try {
+    // Validate filter is an object
+    if (typeof filter !== 'object' || Array.isArray(filter)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Filter must be a JSON object'
+      });
+    }
+
+    const result = await redisService.getDocuments(
+      connId, 
+      prefix, 
+      parseInt(page), 
+      parseInt(limit),
+      filter
+    );
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error filtering documents:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to filter documents'
     });
   }
 });
