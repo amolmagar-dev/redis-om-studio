@@ -155,6 +155,34 @@ router.post('/:connId/documents/:prefix/filter', async (req, res) => {
 });
 
 /**
+ * GET /api/redis/:connId/schema/:prefix
+ * Get detected schema for a prefix by analyzing documents
+ */
+router.get('/:connId/schema/:prefix', async (req, res) => {
+  const { connId, prefix } = req.params;
+  const { sampleSize = 100 } = req.query;
+
+  try {
+    const schema = await redisService.getSchema(
+      connId,
+      prefix,
+      parseInt(sampleSize)
+    );
+
+    res.json({
+      success: true,
+      data: schema
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting schema:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get schema'
+    });
+  }
+});
+
+/**
  * GET /api/redis/:connId/key/:keyName
  * Get value of a specific key
  * Note: keyName should be URL encoded

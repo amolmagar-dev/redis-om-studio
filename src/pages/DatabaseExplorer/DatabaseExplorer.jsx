@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import * as redisService from "../../services/redisService";
 import { useConnectionContext } from "../../context/ConnectionContext";
-import { mockSchema, mockIndexes } from "../../mock/databaseMockData";
+import { mockIndexes } from "../../mock/databaseMockData";
 import "./DatabaseExplorer.css";
 
 const DatabaseExplorer = () => {
@@ -56,6 +56,7 @@ const DatabaseExplorer = () => {
   const [documents, setDocuments] = useState([]);
   const [totalKeys, setTotalKeys] = useState(0);
   const [stats, setStats] = useState({ keyCount: 0, usedMemory: "N/A" });
+  const [schema, setSchema] = useState(null);
 
   // UI State
   const [selectedKey, setSelectedKey] = useState(null);
@@ -73,6 +74,7 @@ const DatabaseExplorer = () => {
   // Loading & Error State
   const [loadingKeys, setLoadingKeys] = useState(true);
   const [loadingDocs, setLoadingDocs] = useState(false);
+  const [loadingSchema, setLoadingSchema] = useState(false);
   const [error, setError] = useState(null);
 
   // Pagination
@@ -162,6 +164,26 @@ const DatabaseExplorer = () => {
       setLoadingDocs(false);
     }
   };
+
+  const fetchSchema = async (prefix) => {
+    setLoadingSchema(true);
+    try {
+      const data = await redisService.getSchema(connectionId, prefix);
+      setSchema(data);
+    } catch (err) {
+      console.error("Failed to fetch schema:", err);
+      setSchema(null);
+    } finally {
+      setLoadingSchema(false);
+    }
+  };
+
+  // Fetch schema when schema tab is selected
+  useEffect(() => {
+    if (activeTab === "schema" && selectedKey) {
+      fetchSchema(selectedKey);
+    }
+  }, [activeTab, selectedKey]);
 
   // Handle panel resize
   const handleMouseDown = (e) => {
@@ -760,53 +782,73 @@ const DatabaseExplorer = () => {
         {/* Schema Tab */}
         {activeTab === "schema" && (
           <div className="schema-view">
-            <div className="schema-header">
-              <h2 className="schema-title">Schema: {selectedKey || "Select a key"}</h2>
-              <p className="schema-subtitle">{mockSchema.keyCount} documents analyzed</p>
-            </div>
+            {loadingSchema ? (
+              <div className="data-loading">
+                <RefreshCw size={24} className="spinning" />
+                <span>Analyzing schema...</span>
+              </div>
+            ) : !schema || !schema.fields || schema.fields.length === 0 ? (
+              <div className="data-empty">
+                <Database size={48} />
+                <h3>No schema detected</h3>
+                <p>Select a key group with documents to analyze</p>
+              </div>
+            ) : (
+              <>
+                <div className="schema-header">
+                  <h2 className="schema-title">Schema: {selectedKey || "Select a key"}</h2>
+                  <p className="schema-subtitle">
+                    {schema.analyzedCount} documents analyzed
+                    {schema.totalCount > schema.analyzedCount && (
+                      <span style={{ color: "var(--text-tertiary)" }}> (of {schema.totalCount} total)</span>
+                    )}
+                  </p>
+                </div>
 
-            <table className="schema-table">
-              <thead>
-                <tr>
-                  <th>Field Name</th>
-                  <th>Type</th>
-                  <th>Required</th>
-                  <th>Sample Values</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockSchema.fields.map((field) => (
-                  <tr key={field.name}>
-                    <td>
-                      <span className="schema-field-name">{field.name}</span>
-                    </td>
-                    <td>
-                      <span className={`schema-type-badge ${field.type}`}>{field.type}</span>
-                    </td>
-                    <td>
-                      <div className="schema-required">
-                        {field.required ? (
-                          <>
-                            <Check size={14} className="schema-required-icon" />
-                            <span>Required</span>
-                          </>
-                        ) : (
-                          <>
-                            <Circle size={14} className="schema-optional-icon" />
-                            <span style={{ color: "var(--text-tertiary)" }}>Optional</span>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <span className="schema-samples">
-                        {field.samples.map((s) => (typeof s === "object" ? JSON.stringify(s) : String(s))).join(", ")}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                <table className="schema-table">
+                  <thead>
+                    <tr>
+                      <th>Field Name</th>
+                      <th>Type</th>
+                      <th>Presence</th>
+                      <th>Sample Values</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {schema.fields.map((field) => (
+                      <tr key={field.name}>
+                        <td>
+                          <span className="schema-field-name">{field.name}</span>
+                        </td>
+                        <td>
+                          <span className={`schema-type-badge ${field.type}`}>{field.type}</span>
+                        </td>
+                        <td>
+                          <div className="schema-required">
+                            {field.required ? (
+                              <>
+                                <Check size={14} className="schema-required-icon" />
+                                <span>Required</span>
+                              </>
+                            ) : (
+                              <>
+                                <Circle size={14} className="schema-optional-icon" />
+                                <span style={{ color: "var(--text-tertiary)" }}>{field.percentage}%</span>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                        <td>
+                          <span className="schema-samples">
+                            {field.samples.map((s) => (typeof s === "object" ? JSON.stringify(s) : String(s))).join(", ")}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
           </div>
         )}
 

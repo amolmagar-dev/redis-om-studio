@@ -136,6 +136,22 @@ export async function disconnect(connectionId) {
   return true;
 }
 
+/**
+ * Get schema for a prefix by analyzing documents
+ */
+export async function getSchema(connectionId, prefix, sampleSize = 100) {
+  const response = await fetch(
+    `${API_BASE}/${connectionId}/schema/${encodeURIComponent(prefix)}?sampleSize=${sampleSize}`
+  );
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch schema');
+  }
+
+  return data.data;
+}
+
 export default {
   getKeys,
   getKeysByPrefix,
@@ -144,6 +160,7 @@ export default {
   getKeyValue,
   getServerInfo,
   getStats,
-  disconnect
+  disconnect,
+  getSchema
 };
 

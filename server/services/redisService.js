@@ -594,6 +594,202 @@ class RedisService {
 
     return false;
   }
+
+  /**
+   * Analyze documents and detect schema
+   * Examines all documents for a prefix and infers field types
+   */
+  async getSchema(connectionId, prefix, sampleSize = 100) {
+    // Get documents for analysis
+    const pattern = prefix.includes(":") ? `${prefix}*` : `${prefix}:*`;
+    const allKeys = await this.scanKeys(connectionId, pattern);
+
+    // If no keys with colon, try exact prefix match
+    if (allKeys.length === 0) {
+      const exactKeys = await this.scanKeys(connectionId, prefix);
+      if (exactKeys.length > 0) {
+        allKeys.push(...exactKeys);
+      }
+    }
+
+    const totalCount = allKeys.length;
+
+    // Sample documents for analysis (limit to sampleSize for performance)
+    const sampleKeys = allKeys.slice(0, Math.min(sampleSize, allKeys.length));
+
+    // Fetch all sample documents
+    const documents = [];
+    for (const keyName of sampleKeys) {
+      const doc = await this.getKeyValue(connectionId, keyName);
+      if (doc && doc.value && typeof doc.value === "object") {
+        documents.push(doc.value);
+      }
+    }
+
+    if (documents.length === 0) {
+      return {
+        prefix,
+        totalCount,
+        analyzedCount: 0,
+        fields: [],
+      };
+    }
+
+    // Analyze schema from documents
+    const fieldMap = new Map(); // fieldName -> { types: Set, samples: [], count: number }
+
+    for (const doc of documents) {
+      this.analyzeObject(doc, "", fieldMap, documents.length);
+    }
+
+    // Convert to schema format
+    const fields = [];
+    for (const [fieldPath, fieldInfo] of fieldMap) {
+      const types = Array.from(fieldInfo.types);
+      const primaryType = this.determinePrimaryType(types);
+
+      fields.push({
+        name: fieldPath,
+        type: primaryType,
+        types: types, // All detected types
+        required: fieldInfo.count === documents.length,
+        count: fieldInfo.count,
+        percentage: Math.round((fieldInfo.count / documents.length) * 100),
+        samples: fieldInfo.samples.slice(0, 3), // Limit samples
+      });
+    }
+
+    // Sort fields: required first, then by count
+    fields.sort((a, b) => {
+      if (a.required !== b.required) return b.required - a.required;
+      return b.count - a.count;
+    });
+
+    return {
+      prefix,
+      totalCount,
+      analyzedCount: documents.length,
+      fields,
+    };
+  }
+
+  /**
+   * Recursively analyze an object and collect field information
+   */
+  analyzeObject(obj, prefix, fieldMap, totalDocs) {
+    if (obj === null || obj === undefined) return;
+    if (typeof obj !== "object" || Array.isArray(obj)) return;
+
+    for (const [key, value] of Object.entries(obj)) {
+      const fieldPath = prefix ? `${prefix}.${key}` : key;
+
+      if (!fieldMap.has(fieldPath)) {
+        fieldMap.set(fieldPath, {
+          types: new Set(),
+          samples: [],
+          count: 0,
+        });
+      }
+
+      const fieldInfo = fieldMap.get(fieldPath);
+      const valueType = this.inferType(value);
+      fieldInfo.types.add(valueType);
+      fieldInfo.count++;
+
+      // Add sample value (avoid duplicates, limit size)
+      if (fieldInfo.samples.length < 5) {
+        const sampleValue = this.formatSampleValue(value);
+        if (!fieldInfo.samples.includes(sampleValue)) {
+          fieldInfo.samples.push(sampleValue);
+        }
+      }
+
+      // Recursively analyze nested objects (but not arrays)
+      if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+        this.analyzeObject(value, fieldPath, fieldMap, totalDocs);
+      }
+    }
+  }
+
+  /**
+   * Infer the type of a value
+   */
+  inferType(value) {
+    if (value === null) return "null";
+    if (value === undefined) return "undefined";
+
+    if (Array.isArray(value)) return "array";
+
+    if (typeof value === "boolean") return "boolean";
+    if (typeof value === "number") {
+      return Number.isInteger(value) ? "integer" : "number";
+    }
+
+    if (typeof value === "string") {
+      // Check for special string types
+      if (/^[0-9a-fA-F]{24}$/.test(value)) return "objectId";
+      if (/^\d{4}-\d{2}-\d{2}(T|\s)/.test(value)) return "date";
+      if (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)) return "uuid";
+      if (/^https?:\/\//.test(value)) return "url";
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "email";
+      return "string";
+    }
+
+    if (typeof value === "object") return "object";
+
+    return "unknown";
+  }
+
+  /**
+   * Determine the primary type from multiple detected types
+   */
+  determinePrimaryType(types) {
+    // Priority order for type determination
+    const priority = [
+      "objectId",
+      "uuid",
+      "date",
+      "email",
+      "url",
+      "boolean",
+      "integer",
+      "number",
+      "array",
+      "object",
+      "string",
+      "null",
+    ];
+
+    for (const type of priority) {
+      if (types.includes(type)) return type;
+    }
+
+    return types[0] || "unknown";
+  }
+
+  /**
+   * Format a value for display as a sample
+   */
+  formatSampleValue(value) {
+    if (value === null) return "null";
+    if (value === undefined) return "undefined";
+
+    if (Array.isArray(value)) {
+      if (value.length === 0) return "[]";
+      // Show first item type and count
+      return JSON.stringify(value.slice(0, 2));
+    }
+
+    if (typeof value === "object") {
+      return JSON.stringify(value).substring(0, 50);
+    }
+
+    if (typeof value === "string") {
+      return value.length > 50 ? value.substring(0, 50) + "..." : value;
+    }
+
+    return String(value);
+  }
 }
 
 // Export singleton instance

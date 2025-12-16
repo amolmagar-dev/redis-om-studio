@@ -1000,10 +1000,17 @@
 
 .schema-type-badge.string { background: rgba(206, 145, 120, 0.2); color: #ce9178; }
 .schema-type-badge.number { background: rgba(181, 206, 168, 0.2); color: #b5cea8; }
+.schema-type-badge.integer { background: rgba(181, 206, 168, 0.2); color: #b5cea8; }
 .schema-type-badge.boolean { background: rgba(86, 156, 214, 0.2); color: #569cd6; }
 .schema-type-badge.date { background: rgba(156, 220, 254, 0.2); color: #9cdcfe; }
 .schema-type-badge.objectId { background: rgba(220, 220, 170, 0.2); color: #dcdcaa; }
+.schema-type-badge.uuid { background: rgba(220, 220, 170, 0.2); color: #dcdcaa; }
 .schema-type-badge.array { background: rgba(197, 134, 192, 0.2); color: #c586c0; }
+.schema-type-badge.object { background: rgba(79, 193, 255, 0.2); color: #4fc1ff; }
+.schema-type-badge.email { background: rgba(78, 201, 176, 0.2); color: #4ec9b0; }
+.schema-type-badge.url { background: rgba(78, 201, 176, 0.2); color: #4ec9b0; }
+.schema-type-badge.null { background: rgba(128, 128, 128, 0.2); color: #808080; }
+.schema-type-badge.unknown { background: rgba(128, 128, 128, 0.2); color: #808080; }
 
 .schema-required {
   display: flex;
