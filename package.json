@@ -1,5 +1,6 @@
 {
   "name": "Redis Om Studio",
+  "description": "A powerful GUI tool for managing Redis OM schemas and data.",
   "private": true,
   "version": "0.0.0",
   "type": "module",

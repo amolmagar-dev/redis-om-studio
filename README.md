@@ -55,6 +55,32 @@ The application will be available at `http://localhost:8000`.
 - `server.js`: Express server setup for SSR and API endpoints
 - `index.css`: Global styles and theme variables
 
+## Docker Deployment
+
+The application is available as a Docker image.
+
+### Pull from Docker Hub
+
+```bash
+docker pull amolmagardev/redis-om-studio:latest
+```
+
+### Run Container
+
+```bash
+docker run -d -p 8000:8000 amolmagardev/redis-om-studio:latest
+```
+
+The application will be available at `http://localhost:8000`.
+
+## Repository Overview
+
+- **`server.js`**: Development server with Vite middleware.
+- **`server-prod.js`**: Production server for Docker environment.
+- **`src/pages`**: Main application pages (`ConnectionDashboard`, `DatabaseExplorer`).
+- **`src/services`**: API clients for backend communication.
+- **`server/routes`**: Express API endpoints.
+
 ## Usage
 
 1. **Add a Database**: Click "Add Redis database" on the dashboard.
