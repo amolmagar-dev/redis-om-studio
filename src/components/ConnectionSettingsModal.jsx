@@ -4,6 +4,7 @@ import './ConnectionSettingsModal.css';
 
 const ConnectionSettingsModal = ({ isOpen, onClose, onBack, onConnect, initialData, onTestConnection }) => {
   const [activeTab, setActiveTab] = useState('general');
+  const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     host: '127.0.0.1',
@@ -39,8 +40,25 @@ const ConnectionSettingsModal = ({ isOpen, onClose, onBack, onConnect, initialDa
     }));
   };
 
-  const handleSubmit = () => {
-    onConnect(formData);
+  const handleSubmit = async () => {
+    setIsLoading(true);
+    
+    // First verify the connection works
+    try {
+      const testResult = await onTestConnection(formData, true); // silent mode
+      
+      if (!testResult.success) {
+        setIsLoading(false);
+        return; // Toast will be shown by the parent
+      }
+    } catch (e) {
+      setIsLoading(false);
+      return;
+    }
+    
+    // Connection verified, now save
+    await onConnect(formData);
+    setIsLoading(false);
   };
 
   return (
@@ -241,11 +259,11 @@ const ConnectionSettingsModal = ({ isOpen, onClose, onBack, onConnect, initialDa
         <div className="settings-modal-footer">
           <span className="test-connection-link" onClick={() => onTestConnection(formData)}>Test Connection</span>
           <div className="footer-actions">
-            <button onClick={onClose} className="btn-secondary">
+            <button onClick={onClose} className="btn-secondary" disabled={isLoading}>
               Cancel
             </button>
-            <button onClick={handleSubmit} className="btn-primary">
-              Add Redis Database
+            <button onClick={handleSubmit} className="btn-primary" disabled={isLoading}>
+              {isLoading ? 'Verifying...' : 'Add Redis Database'}
             </button>
           </div>
         </div>

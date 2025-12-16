@@ -24,44 +24,49 @@ Implemented SQLite database persistence for Redis OM Studio using `better-sqlite
 
 ## Files Created
 
-| File | Description |
-|------|-------------|
-| `server/database/index.js` | DatabaseService - SQLite operations |
-| `server/routes/index.js` | API route aggregator |
-| `server/routes/connections.js` | Connection CRUD endpoints |
-| `src/services/connectionService.js` | Frontend API service |
-| `src/hooks/useConnections.js` | React hook for connections state |
-| `src/context/ConnectionContext.jsx` | React context for global state |
+| File                                | Description                         |
+| ----------------------------------- | ----------------------------------- |
+| `server/database/index.js`          | DatabaseService - SQLite operations |
+| `server/routes/index.js`            | API route aggregator                |
+| `server/routes/connections.js`      | Connection CRUD endpoints           |
+| `src/services/connectionService.js` | Frontend API service                |
+| `src/hooks/useConnections.js`       | React hook for connections state    |
+| `src/context/ConnectionContext.jsx` | React context for global state      |
 
 ## Files Modified
 
-| File | Changes |
-|------|---------|
-| `server.js` | Added database init, API routes, fixed Express 5 syntax |
-| `src/App.jsx` | Added ConnectionProvider wrapper |
-| `src/pages/ConnectionDashboard.jsx` | Refactored to use context/hooks |
-| `package.json` | Added better-sqlite3 dependency |
+| File                                | Changes                                                 |
+| ----------------------------------- | ------------------------------------------------------- |
+| `server.js`                         | Added database init, API routes, fixed Express 5 syntax |
+| `src/App.jsx`                       | Added ConnectionProvider wrapper                        |
+| `src/pages/ConnectionDashboard.jsx` | Refactored to use context/hooks                         |
+| `package.json`                      | Added better-sqlite3 dependency                         |
 
 ## Database Schema
 
 ### Tables Created
 
 1. **connections** - Redis connection configurations
+
    - id, name, host, port, username, password
    - TLS settings, type, color, group, tags
    - Timestamps (created_at, updated_at, last_connection_at)
 
 2. **schemas** - Redis OM schema definitions
+
    - id, connection_id, name, entity_name, prefix
    - data_structure, fields (JSON), description, version
 
 3. **saved_queries** - Saved query configurations
+
    - id, connection_id, schema_id, name, query_definition (JSON)
 
 4. **command_history** - CLI command history
+
    - id, connection_id, command, result, error, execution_time
 
 5. **saved_scripts** - Saved Redis scripts
+
    - id, connection_id, name, script, description
 
 6. **settings** - Application settings (key-value)
@@ -78,16 +83,16 @@ Implemented SQLite database persistence for Redis OM Studio using `better-sqlite
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/health` | Health check |
-| GET | `/api/connections` | List all connections |
-| GET | `/api/connections/:id` | Get single connection |
-| POST | `/api/connections` | Create connection |
-| PUT | `/api/connections/:id` | Update connection |
-| DELETE | `/api/connections/:id` | Delete connection |
-| POST | `/api/connections/test` | Test connection |
-| POST | `/api/connections/:id/connect` | Connect to database |
+| Method | Endpoint                       | Description           |
+| ------ | ------------------------------ | --------------------- |
+| GET    | `/api/health`                  | Health check          |
+| GET    | `/api/connections`             | List all connections  |
+| GET    | `/api/connections/:id`         | Get single connection |
+| POST   | `/api/connections`             | Create connection     |
+| PUT    | `/api/connections/:id`         | Update connection     |
+| DELETE | `/api/connections/:id`         | Delete connection     |
+| POST   | `/api/connections/test`        | Test connection       |
+| POST   | `/api/connections/:id/connect` | Connect to database   |
 
 ## Database Location
 
@@ -96,6 +101,7 @@ Implemented SQLite database persistence for Redis OM Studio using `better-sqlite
 ```
 
 The database is stored in the user's home directory to:
+
 - Persist across project reinstalls
 - Be easily backed up
 - Follow desktop app conventions
@@ -111,17 +117,17 @@ The database is stored in the user's home directory to:
 
 ```bash
 # Health check
-curl http://localhost:5173/api/health
+curl http://localhost:8000/api/health
 # {"success":true,"status":"healthy","timestamp":"..."}
 
 # Create connection
-curl -X POST http://localhost:5173/api/connections \
+curl -X POST http://localhost:8000/api/connections \
   -H "Content-Type: application/json" \
   -d '{"name": "Test Redis", "host": "127.0.0.1", "port": 6379}'
 # {"success":true,"data":{...}}
 
 # List connections
-curl http://localhost:5173/api/connections
+curl http://localhost:8000/api/connections
 # {"success":true,"data":[{...}]}
 ```
 
@@ -147,4 +153,3 @@ curl http://localhost:5173/api/connections
    - Add connection status indicators
 2. Build Schema Designer module
 3. Build Entity Browser module
-

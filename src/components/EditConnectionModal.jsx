@@ -4,6 +4,7 @@ import './EditConnectionModal.css';
 
 const EditConnectionModal = ({ isOpen, onClose, connection, onSave, onTestConnection }) => {
   const [activeTab, setActiveTab] = useState('general');
+  const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     port: '',
@@ -11,6 +12,7 @@ const EditConnectionModal = ({ isOpen, onClose, connection, onSave, onTestConnec
     password: '',
     timeout: ''
   });
+  const [passwordChanged, setPasswordChanged] = useState(false);
 
   useEffect(() => {
     if (connection) {
@@ -18,21 +20,64 @@ const EditConnectionModal = ({ isOpen, onClose, connection, onSave, onTestConnec
         name: connection.name || '',
         port: connection.port || '',
         username: connection.username || '',
-        password: connection.password || '',
+        password: '', // Don't show actual password - leave empty
         timeout: connection.timeout || ''
       });
+      setPasswordChanged(false);
     }
   }, [connection]);
 
   if (!isOpen || !connection) return null;
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+    
+    // Track if password field was changed
+    if (name === 'password') {
+      setPasswordChanged(true);
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSave({ ...connection, ...formData });
+    setIsLoading(true);
+    
+    // Build connection data for testing
+    const testData = {
+      host: connection.host,
+      port: formData.port,
+      username: formData.username || null,
+      password: passwordChanged ? formData.password : undefined,
+      connectionId: connection.id,
+      skipPasswordIfEmpty: !passwordChanged
+    };
+    
+    // First verify the connection works
+    try {
+      const testResult = await onTestConnection(testData, true);
+      
+      if (!testResult.success) {
+        setIsLoading(false);
+        return; // Toast will be shown by the parent
+      }
+    } catch (e) {
+      setIsLoading(false);
+      return;
+    }
+    
+    // Connection verified, now save
+    // Only include password in save data if it was changed
+    const saveData = { 
+      ...connection, 
+      ...formData,
+      // Don't send empty password if it wasn't changed
+      password: passwordChanged ? formData.password : undefined,
+      _passwordChanged: passwordChanged
+    };
+    
+    await onSave(saveData);
+    setIsLoading(false);
   };
 
   return (
@@ -127,15 +172,18 @@ const EditConnectionModal = ({ isOpen, onClose, connection, onSave, onTestConnec
                   />
                 </div>
                 <div className="edit-form-group">
-                  <label>Password</label>
+                  <label>Password {connection?.hasPassword && !passwordChanged && <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>(saved)</span>}</label>
                   <input
                     type="password"
                     name="password"
                     value={formData.password}
                     onChange={handleChange}
                     className="edit-input"
-                    placeholder="••••••••"
+                    placeholder={connection?.hasPassword ? '••••••••' : 'Enter Password'}
                   />
+                  {connection?.hasPassword && !passwordChanged && (
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Leave empty to keep existing password</span>
+                  )}
                 </div>
               </div>
 
@@ -156,16 +204,23 @@ const EditConnectionModal = ({ isOpen, onClose, connection, onSave, onTestConnec
         <div className="edit-modal-footer">
           <span 
             className="test-connection-link" 
-            onClick={() => onTestConnection({ ...connection, ...formData })}
+            onClick={() => onTestConnection({ 
+              host: connection.host,
+              port: formData.port,
+              username: formData.username,
+              password: passwordChanged ? formData.password : undefined,
+              connectionId: connection.id,
+              skipPasswordIfEmpty: !passwordChanged
+            })}
           >
             Test Connection
           </span>
           <div className="footer-actions">
-            <button type="button" onClick={onClose} className="btn-secondary">
+            <button type="button" onClick={onClose} className="btn-secondary" disabled={isLoading}>
               Cancel
             </button>
-            <button type="submit" form="edit-form" className="btn-primary">
-              Apply Changes
+            <button type="submit" form="edit-form" className="btn-primary" disabled={isLoading}>
+              {isLoading ? 'Verifying...' : 'Apply Changes'}
             </button>
           </div>
         </div>

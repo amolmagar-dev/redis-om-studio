@@ -146,14 +146,30 @@ router.put("/:id", (req, res) => {
       });
     }
 
-    const { name, host, port, username, password, databaseIndex, type, color, groupName, tags } = req.body;
+    const { name, host, port, username, password, databaseIndex, type, color, groupName, tags, _passwordChanged } = req.body;
+
+    // Handle password update logic:
+    // - If _passwordChanged is explicitly false, keep existing password
+    // - If _passwordChanged is true or password is provided, use new password
+    // - If password is empty string and _passwordChanged is true, clear password
+    let effectivePassword;
+    if (_passwordChanged === false) {
+      // Password wasn't changed, keep existing
+      effectivePassword = existing.password;
+    } else if (password !== undefined) {
+      // Password was explicitly provided (could be empty string to clear it)
+      effectivePassword = password || null;
+    } else {
+      // No password info provided, keep existing
+      effectivePassword = existing.password;
+    }
 
     const updated = databaseService.updateConnection(req.params.id, {
       name,
       host,
       port: port ? parseInt(port, 10) : undefined,
       username,
-      password,
+      password: effectivePassword,
       databaseIndex,
       type,
       color,
@@ -211,7 +227,7 @@ router.delete("/:id", (req, res) => {
  * Test a connection without saving it
  */
 router.post("/test", async (req, res) => {
-  const { host, port, username, password } = req.body;
+  const { host, port, username, password, connectionId, skipPasswordIfEmpty } = req.body;
 
   if (!host || !port) {
     return res.status(400).json({
@@ -221,14 +237,30 @@ router.post("/test", async (req, res) => {
   }
 
   let client = null;
+  let effectivePassword = password;
+  let effectiveUsername = username;
+
+  // If testing with an existing connection and password wasn't changed, use stored credentials
+  if (connectionId && skipPasswordIfEmpty && !password) {
+    const existing = databaseService.getConnectionById(connectionId);
+    if (existing) {
+      effectivePassword = existing.password;
+      // Also use existing username if not provided
+      if (!username) {
+        effectiveUsername = existing.username;
+      }
+    }
+  }
 
   try {
     // Build connection URL
     let url = "redis://";
-    if (username && password) {
-      url += `${username}:${password}@`;
-    } else if (password) {
-      url += `:${password}@`;
+    if (effectiveUsername && effectivePassword) {
+      url += `${encodeURIComponent(effectiveUsername)}:${encodeURIComponent(effectivePassword)}@`;
+    } else if (effectivePassword) {
+      url += `:${encodeURIComponent(effectivePassword)}@`;
+    } else if (effectiveUsername) {
+      url += `${encodeURIComponent(effectiveUsername)}@`;
     }
     url += `${host}:${port}`;
 

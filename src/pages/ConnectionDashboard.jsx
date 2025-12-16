@@ -79,7 +79,8 @@ const ConnectionDashboard = () => {
         name: updatedConnection.name,
         port: updatedConnection.port,
         username: updatedConnection.username,
-        password: updatedConnection.password
+        password: updatedConnection.password,
+        _passwordChanged: updatedConnection._passwordChanged
       });
       
       setIsEditModalOpen(false);
@@ -122,16 +123,22 @@ const ConnectionDashboard = () => {
     setIsAddModalOpen(true);
   };
 
-  const handleTestConnection = async (connectionData) => {
-    setToast({ type: 'info', message: 'Testing connection...' });
+  const handleTestConnection = async (connectionData, silent = false) => {
+    if (!silent) {
+      setToast({ type: 'info', message: 'Testing connection...' });
+    }
     
     const result = await testConnection(connectionData);
     
     if (result.success) {
-      setToast({ type: 'success', message: 'Connection successful!' });
+      if (!silent) {
+        setToast({ type: 'success', message: 'Connection successful!' });
+      }
     } else {
       setToast({ type: 'error', message: result.message || 'Connection failed' });
     }
+    
+    return result;
   };
 
   const formatLastConnection = (dateString) => {

@@ -96,8 +96,8 @@ async function createServer() {
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 
-  app.listen(5173, () => {
-    console.log("[Server] Running at http://localhost:5173");
+  app.listen(8000, () => {
+    console.log("[Server] Running at http://localhost:8000");
   });
 }
 

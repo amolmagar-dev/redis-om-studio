@@ -1,28 +1,110 @@
-import React, { useState } from 'react';
-import { X, Cloud, Shield, Server, Upload } from 'lucide-react';
-import './ConnectionModal.css';
+import React, { useState } from "react";
+import { X, Cloud, Shield, Server, Upload } from "lucide-react";
+import "./ConnectionModal.css";
+
+/**
+ * Parse a Redis connection URL into its components
+ * Supports formats:
+ * - redis://host:port
+ * - redis://password@host:port
+ * - redis://username:password@host:port
+ * - redis://:password@host:port
+ */
+function parseRedisUrl(url) {
+  let host = "127.0.0.1";
+  let port = "6379";
+  let username = "";
+  let password = "";
+
+  try {
+    // Remove the redis:// or rediss:// prefix
+    let cleanUrl = url.replace(/^rediss?:\/\//, "");
+
+    // Check if there's authentication (@ symbol present)
+    if (cleanUrl.includes("@")) {
+      const atIndex = cleanUrl.lastIndexOf("@");
+      const authPart = cleanUrl.substring(0, atIndex);
+      const addressPart = cleanUrl.substring(atIndex + 1);
+
+      // Parse auth part - could be "password", ":password", "username:password"
+      if (authPart.includes(":")) {
+        const colonIndex = authPart.indexOf(":");
+        username = authPart.substring(0, colonIndex);
+        password = authPart.substring(colonIndex + 1);
+      } else {
+        // Single value without colon - treat as username (like "default")
+        username = authPart;
+      }
+
+      cleanUrl = addressPart;
+    }
+
+    // Parse host:port from the remaining address
+    // Handle IPv6 addresses like [::1]:6379
+    if (cleanUrl.startsWith("[")) {
+      const bracketEnd = cleanUrl.indexOf("]");
+      if (bracketEnd !== -1) {
+        host = cleanUrl.substring(1, bracketEnd);
+        const afterBracket = cleanUrl.substring(bracketEnd + 1);
+        if (afterBracket.startsWith(":")) {
+          port = afterBracket.substring(1);
+        }
+      }
+    } else if (cleanUrl.includes(":")) {
+      const lastColonIndex = cleanUrl.lastIndexOf(":");
+      host = cleanUrl.substring(0, lastColonIndex);
+      port = cleanUrl.substring(lastColonIndex + 1);
+    } else {
+      host = cleanUrl || "127.0.0.1";
+    }
+
+    // Remove any path/query from port
+    port = port.split("/")[0].split("?")[0] || "6379";
+  } catch (e) {
+    console.error("Error parsing Redis URL:", e);
+  }
+
+  return { host, port, username, password };
+}
 
 const ConnectionModal = ({ isOpen, onClose, onConnect, onSettingsClick, onTestConnection }) => {
-  const [url, setUrl] = useState('redis://default@127.0.0.1:6379');
+  const [url, setUrl] = useState("redis://127.0.0.1:6379");
   const [isLoading, setIsLoading] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   if (!isOpen) return null;
 
   const handleSubmit = async () => {
     setIsLoading(true);
-    // Parse URL for display
-    let host = '127.0.0.1';
-    let port = '6379';
-    try {
-      const match = url.match(/@([^:]+):(\d+)/);
-      if (match) {
-        host = match[1];
-        port = match[2];
-      }
-    } catch (e) {}
+    setIsVerifying(true);
 
-    await new Promise(resolve => setTimeout(resolve, 800));
-    onConnect({ name: 'New Database', host, port });
+    const parsed = parseRedisUrl(url);
+
+    // First verify the connection works
+    try {
+      const testResult = await onTestConnection(parsed, true); // silent mode
+
+      if (!testResult.success) {
+        setIsLoading(false);
+        setIsVerifying(false);
+        return; // Toast will be shown by the parent
+      }
+    } catch (e) {
+      setIsLoading(false);
+      setIsVerifying(false);
+      return;
+    }
+
+    setIsVerifying(false);
+
+    // Connection verified, now save
+    await onConnect({
+      name: `${parsed.host}:${parsed.port}`,
+      host: parsed.host,
+      port: parsed.port,
+      username: parsed.username || null,
+      password: parsed.password || null,
+    });
     setIsLoading(false);
   };
 
@@ -35,7 +117,7 @@ const ConnectionModal = ({ isOpen, onClose, onConnect, onSettingsClick, onTestCo
             <X size={20} />
           </button>
         </div>
-        
+
         <div className="modal-body">
           <div className="url-input-section">
             <label>Connection URL ⓘ</label>
@@ -49,78 +131,27 @@ const ConnectionModal = ({ isOpen, onClose, onConnect, onSettingsClick, onTestCo
           </div>
 
           <div className="form-actions">
-            <button 
+            <button
               className="test-connection"
               onClick={() => {
-                // Parse URL to get details for testing
-                let host = '127.0.0.1';
-                let port = '6379';
-                let username = '';
-                let password = '';
-                try {
-                  let cleanUrl = url.replace('redis://', '');
-                  if (cleanUrl.includes('@')) {
-                    const [auth, address] = cleanUrl.split('@');
-                    if (auth.includes(':')) {
-                      [username, password] = auth.split(':');
-                    } else {
-                      password = auth;
-                    }
-                    cleanUrl = address;
-                  }
-                  if (cleanUrl.includes(':')) {
-                    [host, port] = cleanUrl.split(':');
-                  } else {
-                    host = cleanUrl;
-                  }
-                } catch (e) {}
-                onTestConnection({ host, port, username, password });
+                const parsed = parseRedisUrl(url);
+                onTestConnection(parsed);
               }}
             >
               Test Connection
             </button>
             <div className="action-buttons">
-              <button 
+              <button
                 className="btn-secondary"
                 onClick={() => {
-                  // Simple parsing logic to extract host/port/auth from URL
-                  let host = '127.0.0.1';
-                  let port = '6379';
-                  let username = '';
-                  let password = '';
-                  
-                  try {
-                    // Remove redis:// prefix
-                    let cleanUrl = url.replace('redis://', '');
-                    
-                    // Check for auth
-                    if (cleanUrl.includes('@')) {
-                      const [auth, address] = cleanUrl.split('@');
-                      if (auth.includes(':')) {
-                        [username, password] = auth.split(':');
-                      } else {
-                        password = auth; // Assume just password if no colon
-                      }
-                      cleanUrl = address;
-                    }
-                    
-                    // Check for port
-                    if (cleanUrl.includes(':')) {
-                      [host, port] = cleanUrl.split(':');
-                    } else {
-                      host = cleanUrl;
-                    }
-                  } catch (e) {
-                    console.error("Error parsing URL", e);
-                  }
-                  
-                  onSettingsClick({ host, port, username, password });
+                  const parsed = parseRedisUrl(url);
+                  onSettingsClick(parsed);
                 }}
               >
                 Connection Settings
               </button>
               <button className="btn-primary" onClick={handleSubmit} disabled={isLoading}>
-                {isLoading ? 'Adding...' : 'Add Database'}
+                {isLoading ? (isVerifying ? "Verifying..." : "Adding...") : "Add Database"}
               </button>
             </div>
           </div>

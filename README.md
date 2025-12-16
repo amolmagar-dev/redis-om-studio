@@ -27,6 +27,7 @@ Redis OM Studio is a powerful GUI tool designed specifically for Redis OM (Objec
 ### Installation
 
 1. Clone the repository:
+
    ```bash
    git clone <repository-url>
    cd redis-om-studio
@@ -45,7 +46,7 @@ Start the development server:
 npm run dev
 ```
 
-The application will be available at `http://localhost:5173`.
+The application will be available at `http://localhost:8000`.
 
 ## Project Structure
 

@@ -1133,7 +1133,7 @@ describe("Connection API", () => {
 ```bash
 # .env.example
 NODE_ENV=development
-PORT=5173
+PORT=8000
 ENCRYPTION_KEY=your-32-byte-encryption-key-here
 
 # SQLite Database

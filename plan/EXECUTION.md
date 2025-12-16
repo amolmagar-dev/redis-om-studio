@@ -508,7 +508,7 @@ npm rebuild better-sqlite3
 ### Port Conflicts
 
 ```bash
-# If port 5173 is in use
+# If port 8000 is in use
 # Update server.js to use different port
 ```
 

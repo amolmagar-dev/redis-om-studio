@@ -108,6 +108,8 @@ export async function testConnection(connectionData) {
       port: connectionData.port || 6379,
       username: connectionData.username,
       password: connectionData.password,
+      connectionId: connectionData.connectionId || connectionData.id,
+      skipPasswordIfEmpty: connectionData.skipPasswordIfEmpty,
     }),
   });
 
