@@ -1053,16 +1053,17 @@ const DatabaseExplorer = () => {
             }}
           >
             <Folder size={14} />
-            My Queries
+            <span>My Queries</span>
           </div>
           {queryTabs.map((tab) => (
             <div
               key={tab.id}
               className={`query-tab ${activeQueryTab === tab.id ? "active" : ""}`}
               onClick={() => handleTabClick(tab)}
+              title={tab.label}
             >
               <Hash size={14} />
-              {tab.label}
+              <span>{tab.label}</span>
               <span className="query-tab-close" onClick={(e) => handleCloseTab(tab.id, e)}>
                 <X size={12} />
               </span>
