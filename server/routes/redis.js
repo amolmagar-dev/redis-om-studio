@@ -1,0 +1,203 @@
+/**
+ * Redis Routes
+ * 
+ * API endpoints for interacting with Redis data:
+ * - GET /api/redis/:connId/keys - Get all keys grouped by prefix
+ * - GET /api/redis/:connId/keys/:prefix - Get keys for a specific prefix
+ * - GET /api/redis/:connId/key/:keyName - Get value of a specific key
+ * - GET /api/redis/:connId/key/:keyName/info - Get key metadata
+ * - GET /api/redis/:connId/info - Get server info
+ * - GET /api/redis/:connId/stats - Get database stats
+ * - GET /api/redis/:connId/documents/:prefix - Get documents for a prefix
+ */
+
+import { Router } from 'express';
+import { redisService } from '../services/redisService.js';
+
+const router = Router();
+
+/**
+ * GET /api/redis/:connId/keys
+ * Get all keys grouped by prefix
+ */
+router.get('/:connId/keys', async (req, res) => {
+  const { connId } = req.params;
+  const { pattern = '*' } = req.query;
+
+  try {
+    const keys = await redisService.getKeysWithTypes(connId, pattern);
+    const grouped = redisService.groupKeysByPrefix(keys);
+
+    res.json({
+      success: true,
+      data: grouped
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting keys:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get keys'
+    });
+  }
+});
+
+/**
+ * GET /api/redis/:connId/keys/:prefix
+ * Get keys for a specific prefix
+ */
+router.get('/:connId/keys/:prefix', async (req, res) => {
+  const { connId, prefix } = req.params;
+
+  try {
+    const pattern = `${prefix}:*`;
+    const keys = await redisService.getKeysWithTypes(connId, pattern);
+
+    res.json({
+      success: true,
+      data: {
+        prefix,
+        keys,
+        count: keys.length
+      }
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting keys for prefix:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get keys'
+    });
+  }
+});
+
+/**
+ * GET /api/redis/:connId/documents/:prefix
+ * Get documents (values) for a prefix with pagination
+ */
+router.get('/:connId/documents/:prefix', async (req, res) => {
+  const { connId, prefix } = req.params;
+  const { page = 1, limit = 20 } = req.query;
+
+  try {
+    const result = await redisService.getDocuments(
+      connId, 
+      prefix, 
+      parseInt(page), 
+      parseInt(limit)
+    );
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting documents:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get documents'
+    });
+  }
+});
+
+/**
+ * GET /api/redis/:connId/key/:keyName
+ * Get value of a specific key
+ * Note: keyName should be URL encoded
+ */
+router.get('/:connId/key/:keyName', async (req, res) => {
+  const { connId, keyName } = req.params;
+
+  try {
+    const decodedKey = decodeURIComponent(keyName);
+    const keyData = await redisService.getKeyValue(connId, decodedKey);
+
+    if (!keyData) {
+      return res.status(404).json({
+        success: false,
+        message: 'Key not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: keyData
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting key value:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get key value'
+    });
+  }
+});
+
+/**
+ * GET /api/redis/:connId/info
+ * Get Redis server info
+ */
+router.get('/:connId/info', async (req, res) => {
+  const { connId } = req.params;
+
+  try {
+    const info = await redisService.getServerInfo(connId);
+
+    res.json({
+      success: true,
+      data: info
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting server info:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get server info'
+    });
+  }
+});
+
+/**
+ * GET /api/redis/:connId/stats
+ * Get database stats
+ */
+router.get('/:connId/stats', async (req, res) => {
+  const { connId } = req.params;
+
+  try {
+    const stats = await redisService.getStats(connId);
+
+    res.json({
+      success: true,
+      data: stats
+    });
+  } catch (error) {
+    console.error('[Redis] Error getting stats:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get stats'
+    });
+  }
+});
+
+/**
+ * POST /api/redis/:connId/disconnect
+ * Disconnect from Redis
+ */
+router.post('/:connId/disconnect', async (req, res) => {
+  const { connId } = req.params;
+
+  try {
+    await redisService.disconnect(connId);
+
+    res.json({
+      success: true,
+      message: 'Disconnected'
+    });
+  } catch (error) {
+    console.error('[Redis] Error disconnecting:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to disconnect'
+    });
+  }
+});
+
+export default router;
+

@@ -1,0 +1,120 @@
+/**
+ * Redis Service (Frontend)
+ * 
+ * Frontend service for interacting with Redis data via API.
+ */
+
+const API_BASE = '/api/redis';
+
+/**
+ * Get all keys grouped by prefix
+ */
+export async function getKeys(connectionId, pattern = '*') {
+  const response = await fetch(`${API_BASE}/${connectionId}/keys?pattern=${encodeURIComponent(pattern)}`);
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch keys');
+  }
+
+  return data.data;
+}
+
+/**
+ * Get keys for a specific prefix
+ */
+export async function getKeysByPrefix(connectionId, prefix) {
+  const response = await fetch(`${API_BASE}/${connectionId}/keys/${encodeURIComponent(prefix)}`);
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch keys');
+  }
+
+  return data.data;
+}
+
+/**
+ * Get documents (values) for a prefix with pagination
+ */
+export async function getDocuments(connectionId, prefix, page = 1, limit = 20) {
+  const response = await fetch(
+    `${API_BASE}/${connectionId}/documents/${encodeURIComponent(prefix)}?page=${page}&limit=${limit}`
+  );
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch documents');
+  }
+
+  return data.data;
+}
+
+/**
+ * Get value of a specific key
+ */
+export async function getKeyValue(connectionId, keyName) {
+  const response = await fetch(`${API_BASE}/${connectionId}/key/${encodeURIComponent(keyName)}`);
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch key value');
+  }
+
+  return data.data;
+}
+
+/**
+ * Get Redis server info
+ */
+export async function getServerInfo(connectionId) {
+  const response = await fetch(`${API_BASE}/${connectionId}/info`);
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch server info');
+  }
+
+  return data.data;
+}
+
+/**
+ * Get database stats
+ */
+export async function getStats(connectionId) {
+  const response = await fetch(`${API_BASE}/${connectionId}/stats`);
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to fetch stats');
+  }
+
+  return data.data;
+}
+
+/**
+ * Disconnect from Redis
+ */
+export async function disconnect(connectionId) {
+  const response = await fetch(`${API_BASE}/${connectionId}/disconnect`, {
+    method: 'POST'
+  });
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to disconnect');
+  }
+
+  return true;
+}
+
+export default {
+  getKeys,
+  getKeysByPrefix,
+  getDocuments,
+  getKeyValue,
+  getServerInfo,
+  getStats,
+  disconnect
+};
+

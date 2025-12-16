@@ -1033,3 +1033,63 @@
   color: var(--text-secondary);
 }
 
+/* ========================================
+   LOADING & ERROR STATES
+   ======================================== */
+
+.keys-loading,
+.keys-error,
+.keys-empty,
+.data-loading,
+.data-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8);
+  color: var(--text-secondary);
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.keys-loading svg,
+.data-loading svg {
+  color: var(--brand-red);
+}
+
+.keys-error {
+  color: var(--status-error);
+}
+
+.keys-error button {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.keys-error button:hover {
+  background: var(--bg-elevated);
+}
+
+.keys-empty svg,
+.data-empty svg {
+  color: var(--text-tertiary);
+  opacity: 0.5;
+}
+
+.data-empty h3 {
+  font-size: var(--text-lg);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.data-empty p {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  margin: 0;
+}
+

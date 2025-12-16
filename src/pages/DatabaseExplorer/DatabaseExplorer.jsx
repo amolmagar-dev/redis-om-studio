@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import {
   Database,
   Cloud,
@@ -30,42 +30,133 @@ import {
   Check,
   Circle,
   Download,
-  Upload,
   BarChart3,
-  Info
-} from 'lucide-react';
-import {
-  mockKeyGroups,
-  mockDocuments,
-  mockSchema,
-  mockIndexes,
-  mockConnection,
-  mockStats
-} from '../../mock/databaseMockData';
-import './DatabaseExplorer.css';
+  Info,
+  AlertCircle,
+} from "lucide-react";
+import * as redisService from "../../services/redisService";
+import { useConnectionContext } from "../../context/ConnectionContext";
+import { mockSchema, mockIndexes } from "../../mock/databaseMockData";
+import "./DatabaseExplorer.css";
 
 const DatabaseExplorer = () => {
   const { connectionId } = useParams();
   const navigate = useNavigate();
+  const { connections } = useConnectionContext();
 
-  // State
-  const [selectedKey, setSelectedKey] = useState('categories');
-  const [activeTab, setActiveTab] = useState('documents');
+  // Get connection info
+  const connection = connections.find((c) => c.id === connectionId) || {
+    name: "Redis Database",
+    host: "127.0.0.1",
+    port: 6379,
+  };
+
+  // Data State
+  const [keyGroups, setKeyGroups] = useState([]);
+  const [documents, setDocuments] = useState([]);
+  const [totalKeys, setTotalKeys] = useState(0);
+  const [stats, setStats] = useState({ keyCount: 0, usedMemory: "N/A" });
+
+  // UI State
+  const [selectedKey, setSelectedKey] = useState(null);
+  const [activeTab, setActiveTab] = useState("documents");
   const [expandedDocs, setExpandedDocs] = useState({});
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterQuery, setFilterQuery] = useState('{}');
-  const [viewMode, setViewMode] = useState('list');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterQuery, setFilterQuery] = useState("{}");
+  const [viewMode, setViewMode] = useState("list");
   const [keysPanelWidth, setKeysPanelWidth] = useState(280);
   const [isResizing, setIsResizing] = useState(false);
+
+  // Loading & Error State
+  const [loadingKeys, setLoadingKeys] = useState(true);
+  const [loadingDocs, setLoadingDocs] = useState(false);
+  const [error, setError] = useState(null);
+
+  // Pagination
+  const [page, setPage] = useState(1);
+  const [totalDocs, setTotalDocs] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const limit = 20;
+
+  // CLI State
   const [cliOpen, setCliOpen] = useState(false);
-  const [cliInput, setCliInput] = useState('');
+  const [cliInput, setCliInput] = useState("");
   const [cliHistory, setCliHistory] = useState([
-    { type: 'info', text: 'Try Workbench, our advanced CLI. Check out our Quick Guides to learn more about Redis capabilities.' },
-    { type: 'status', text: 'Connecting...' },
-    { type: 'success', text: `Pinging Redis server on ${mockConnection.host}:${mockConnection.port}` },
-    { type: 'success', text: 'Connected.' },
-    { type: 'success', text: 'Ready to execute commands.' },
+    {
+      type: "info",
+      text: "Try Workbench, our advanced CLI. Check out our Quick Guides to learn more about Redis capabilities.",
+    },
+    { type: "status", text: "Connecting..." },
   ]);
+
+  // Fetch keys on mount
+  useEffect(() => {
+    fetchKeys();
+    fetchStats();
+  }, [connectionId]);
+
+  // Fetch documents when key is selected
+  useEffect(() => {
+    if (selectedKey) {
+      fetchDocuments(selectedKey);
+    }
+  }, [selectedKey, page]);
+
+  // Update CLI on connection
+  useEffect(() => {
+    if (!loadingKeys && keyGroups.length > 0) {
+      setCliHistory((prev) => [
+        ...prev.slice(0, 2),
+        { type: "success", text: `Pinging Redis server on ${connection.host}:${connection.port}` },
+        { type: "success", text: "Connected." },
+        { type: "success", text: "Ready to execute commands." },
+      ]);
+    }
+  }, [loadingKeys, keyGroups.length]);
+
+  const fetchKeys = async () => {
+    setLoadingKeys(true);
+    setError(null);
+    try {
+      const data = await redisService.getKeys(connectionId);
+      setKeyGroups(data.groups || []);
+      setTotalKeys(data.total || 0);
+
+      // Auto-select first key if none selected
+      if (data.groups && data.groups.length > 0 && !selectedKey) {
+        setSelectedKey(data.groups[0].name);
+      }
+    } catch (err) {
+      console.error("Failed to fetch keys:", err);
+      setError(err.message);
+    } finally {
+      setLoadingKeys(false);
+    }
+  };
+
+  const fetchStats = async () => {
+    try {
+      const data = await redisService.getStats(connectionId);
+      setStats(data);
+    } catch (err) {
+      console.error("Failed to fetch stats:", err);
+    }
+  };
+
+  const fetchDocuments = async (prefix) => {
+    setLoadingDocs(true);
+    try {
+      const data = await redisService.getDocuments(connectionId, prefix, page, limit);
+      setDocuments(data.documents || []);
+      setTotalDocs(data.total || 0);
+      setTotalPages(data.totalPages || 1);
+    } catch (err) {
+      console.error("Failed to fetch documents:", err);
+      setDocuments([]);
+    } finally {
+      setLoadingDocs(false);
+    }
+  };
 
   // Handle panel resize
   const handleMouseDown = (e) => {
@@ -75,7 +166,7 @@ const DatabaseExplorer = () => {
 
   const handleMouseMove = (e) => {
     if (!isResizing) return;
-    const newWidth = e.clientX - 56; // 56px is sidebar width
+    const newWidth = e.clientX - 56;
     if (newWidth >= 200 && newWidth <= 500) {
       setKeysPanelWidth(newWidth);
     }
@@ -85,67 +176,106 @@ const DatabaseExplorer = () => {
     setIsResizing(false);
   };
 
-  // Add/remove event listeners for resize
-  React.useEffect(() => {
+  useEffect(() => {
     if (isResizing) {
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
+      document.addEventListener("mousemove", handleMouseMove);
+      document.addEventListener("mouseup", handleMouseUp);
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
     } else {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
     }
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
     };
   }, [isResizing]);
 
-  // Toggle document expansion
   const toggleDocExpand = (docId) => {
-    setExpandedDocs(prev => ({
+    setExpandedDocs((prev) => ({
       ...prev,
-      [docId]: !prev[docId]
+      [docId]: !prev[docId],
     }));
   };
 
-  // Format value for display
-  const formatValue = (value, type) => {
-    if (value === null || value === undefined) return 'null';
+  const formatValue = (value) => {
+    if (value === null || value === undefined) return "null";
     if (Array.isArray(value)) return `Array (${value.length})`;
-    if (typeof value === 'object') return JSON.stringify(value);
-    if (typeof value === 'boolean') return value.toString();
+    if (typeof value === "object") return JSON.stringify(value);
+    if (typeof value === "boolean") return value.toString();
     return String(value);
   };
 
-  // Get value type
   const getValueType = (value) => {
-    if (value === null || value === undefined) return 'null';
-    if (Array.isArray(value)) return 'array';
-    if (typeof value === 'boolean') return 'boolean';
-    if (typeof value === 'number') return 'number';
-    if (typeof value === 'string') {
-      if (/^\d{4}-\d{2}-\d{2}/.test(value)) return 'date';
-      if (/^[0-9a-fA-F]{24}$/.test(value)) return 'objectId';
+    if (value === null || value === undefined) return "null";
+    if (Array.isArray(value)) return "array";
+    if (typeof value === "boolean") return "boolean";
+    if (typeof value === "number") return "number";
+    if (typeof value === "string") {
+      if (/^\d{4}-\d{2}-\d{2}/.test(value)) return "date";
+      if (/^[0-9a-fA-F]{24}$/.test(value)) return "objectId";
     }
-    return 'string';
+    return "string";
   };
 
-  // Filter keys based on search
-  const filteredKeys = mockKeyGroups.filter(key =>
-    key.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredKeys = keyGroups.filter((key) => key.name.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const handleKeySelect = (keyName) => {
+    setSelectedKey(keyName);
+    setPage(1); // Reset pagination
+  };
+
+  const handleRefresh = () => {
+    fetchKeys();
+    if (selectedKey) {
+      fetchDocuments(selectedKey);
+    }
+  };
+
+  // Render document value (handles nested objects)
+  const renderDocValue = (doc) => {
+    if (doc.type === "hash" && typeof doc.value === "object") {
+      return Object.entries(doc.value).map(([key, value]) => {
+        const valueType = getValueType(value);
+        return (
+          <div key={key} className="document-field">
+            <span className="document-field-name">{key}</span>
+            <span className="document-field-colon">:</span>
+            <span className={`document-field-value ${valueType}`}>{formatValue(value)}</span>
+          </div>
+        );
+      });
+    }
+
+    // For string/other types, show key and value
+    return (
+      <>
+        <div className="document-field">
+          <span className="document-field-name">key</span>
+          <span className="document-field-colon">:</span>
+          <span className="document-field-value string">"{doc.key}"</span>
+        </div>
+        <div className="document-field">
+          <span className="document-field-name">type</span>
+          <span className="document-field-colon">:</span>
+          <span className="document-field-value string">"{doc.type}"</span>
+        </div>
+        <div className="document-field">
+          <span className="document-field-name">value</span>
+          <span className="document-field-colon">:</span>
+          <span className={`document-field-value ${getValueType(doc.value)}`}>{formatValue(doc.value)}</span>
+        </div>
+      </>
+    );
+  };
 
   return (
-    <div 
-      className="database-explorer"
-      style={{ gridTemplateColumns: `56px ${keysPanelWidth}px 1fr` }}
-    >
+    <div className="database-explorer" style={{ gridTemplateColumns: `56px ${keysPanelWidth}px 1fr` }}>
       {/* Sidebar */}
       <div className="explorer-sidebar">
         <div className="sidebar-icon active" title="Databases">
@@ -172,20 +302,20 @@ const DatabaseExplorer = () => {
       {/* Header */}
       <header className="explorer-header">
         <div className="header-breadcrumb">
-          <span className="breadcrumb-item clickable" onClick={() => navigate('/')}>
+          <span className="breadcrumb-item clickable" onClick={() => navigate("/")}>
             Databases
           </span>
           <span className="breadcrumb-separator">/</span>
           <span className="breadcrumb-item clickable">
-            {mockConnection.name}
+            {connection.name}
             <ChevronDown size={14} />
           </span>
-          <Info size={14} style={{ marginLeft: 4, color: 'var(--text-tertiary)' }} />
+          <Info size={14} style={{ marginLeft: 4, color: "var(--text-tertiary)" }} />
         </div>
         <div className="header-status">
           <div className="memory-indicator">
             <BarChart3 size={14} />
-            <span>{mockStats.memoryUsage}</span>
+            <span>{stats.usedMemory}</span>
           </div>
         </div>
       </header>
@@ -193,8 +323,8 @@ const DatabaseExplorer = () => {
       {/* Keys Panel */}
       <aside className="keys-panel">
         <div className="keys-toolbar">
-          <button className="btn-icon" title="Refresh">
-            <RefreshCw size={16} />
+          <button className="btn-icon" title="Refresh" onClick={handleRefresh} disabled={loadingKeys}>
+            <RefreshCw size={16} className={loadingKeys ? "spinning" : ""} />
           </button>
           <button className="btn-icon" title="Scan">
             <Database size={16} />
@@ -222,13 +352,12 @@ const DatabaseExplorer = () => {
 
         <div className="keys-stats">
           <div className="keys-stats-left">
-            <span>Results: <strong>{mockStats.totalKeys}</strong></span>
-            <span style={{ color: 'var(--text-tertiary)' }}>
-              Scanned {mockStats.scannedKeys} / {mockStats.totalKeys}
+            <span>
+              Results: <strong>{totalKeys}</strong>
             </span>
+            <span style={{ color: "var(--text-tertiary)" }}>{keyGroups.length} groups</span>
           </div>
           <div className="keys-stats-right">
-            <span>Last refresh: 5 min</span>
             <RefreshCw size={12} />
             <span style={{ marginLeft: 8 }}>Columns</span>
             <List size={12} />
@@ -236,28 +365,48 @@ const DatabaseExplorer = () => {
         </div>
 
         <div className="keys-list">
-          {filteredKeys.map((keyItem) => (
-            <div
-              key={keyItem.name}
-              className={`key-item ${selectedKey === keyItem.name ? 'selected' : ''}`}
-              onClick={() => setSelectedKey(keyItem.name)}
-            >
-              <div className={`key-type-icon ${keyItem.type}`}>
-                <Folder size={14} />
-              </div>
-              <span className="key-item-name">{keyItem.name}</span>
-              <div className="key-item-stats">
-                <span className="key-item-percentage">{keyItem.percentage}</span>
-                <span className="key-item-count">{keyItem.count}</span>
-              </div>
+          {loadingKeys ? (
+            <div className="keys-loading">
+              <RefreshCw size={20} className="spinning" />
+              <span>Loading keys...</span>
             </div>
-          ))}
+          ) : error ? (
+            <div className="keys-error">
+              <AlertCircle size={20} />
+              <span>{error}</span>
+              <button onClick={fetchKeys}>Retry</button>
+            </div>
+          ) : filteredKeys.length === 0 ? (
+            <div className="keys-empty">
+              <Database size={32} />
+              <span>No keys found</span>
+            </div>
+          ) : (
+            filteredKeys.map((keyItem) => (
+              <div
+                key={keyItem.name}
+                className={`key-item ${selectedKey === keyItem.name ? "selected" : ""}`}
+                onClick={() => handleKeySelect(keyItem.name)}
+              >
+                <div className={`key-type-icon ${keyItem.type}`}>
+                  <Folder size={14} />
+                </div>
+                <span className="key-item-name">{keyItem.name}</span>
+                <div className="key-item-stats">
+                  <span className="key-item-percentage">
+                    {keyItem.percentage > 0 ? `${keyItem.percentage}%` : "<1%"}
+                  </span>
+                  <span className="key-item-count">{keyItem.count}</span>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </aside>
 
       {/* Resize Handle */}
-      <div 
-        className={`resize-handle ${isResizing ? 'active' : ''}`}
+      <div
+        className={`resize-handle ${isResizing ? "active" : ""}`}
         style={{ left: 56 + keysPanelWidth - 3 }}
         onMouseDown={handleMouseDown}
       />
@@ -270,13 +419,15 @@ const DatabaseExplorer = () => {
             <Folder size={14} />
             My Queries
           </div>
-          <div className="query-tab active">
-            <Hash size={14} />
-            {selectedKey}
-            <span className="query-tab-close">
-              <X size={12} />
-            </span>
-          </div>
+          {selectedKey && (
+            <div className="query-tab active">
+              <Hash size={14} />
+              {selectedKey}
+              <span className="query-tab-close">
+                <X size={12} />
+              </span>
+            </div>
+          )}
           <div className="query-tab-add">
             <Plus size={16} />
           </div>
@@ -285,41 +436,41 @@ const DatabaseExplorer = () => {
         {/* Content Tabs */}
         <div className="content-tabs">
           <div
-            className={`content-tab ${activeTab === 'documents' ? 'active' : ''}`}
-            onClick={() => setActiveTab('documents')}
+            className={`content-tab ${activeTab === "documents" ? "active" : ""}`}
+            onClick={() => setActiveTab("documents")}
           >
             Documents
-            <span className="content-tab-badge">{mockDocuments.length}</span>
+            <span className="content-tab-badge">{totalDocs}</span>
           </div>
           <div
-            className={`content-tab ${activeTab === 'aggregations' ? 'active' : ''}`}
-            onClick={() => setActiveTab('aggregations')}
+            className={`content-tab ${activeTab === "aggregations" ? "active" : ""}`}
+            onClick={() => setActiveTab("aggregations")}
           >
             Aggregations
           </div>
           <div
-            className={`content-tab ${activeTab === 'schema' ? 'active' : ''}`}
-            onClick={() => setActiveTab('schema')}
+            className={`content-tab ${activeTab === "schema" ? "active" : ""}`}
+            onClick={() => setActiveTab("schema")}
           >
             Schema
           </div>
           <div
-            className={`content-tab ${activeTab === 'indexes' ? 'active' : ''}`}
-            onClick={() => setActiveTab('indexes')}
+            className={`content-tab ${activeTab === "indexes" ? "active" : ""}`}
+            onClick={() => setActiveTab("indexes")}
           >
             Indexes
             <span className="content-tab-badge">{mockIndexes.length}</span>
           </div>
           <div
-            className={`content-tab ${activeTab === 'validation' ? 'active' : ''}`}
-            onClick={() => setActiveTab('validation')}
+            className={`content-tab ${activeTab === "validation" ? "active" : ""}`}
+            onClick={() => setActiveTab("validation")}
           >
             Validation
           </div>
         </div>
 
         {/* Query Bar */}
-        {activeTab === 'documents' && (
+        {activeTab === "documents" && (
           <>
             <div className="query-bar">
               <div className="query-filter">
@@ -333,9 +484,7 @@ const DatabaseExplorer = () => {
                 />
               </div>
               <div className="query-actions">
-                <span style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
-                  Generate query ✨
-                </span>
+                <span style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>Generate query ✨</span>
                 <button className="query-btn query-btn-secondary">Explain</button>
                 <button className="query-btn query-btn-secondary">Reset</button>
                 <button className="query-btn query-btn-primary">Find</button>
@@ -367,32 +516,42 @@ const DatabaseExplorer = () => {
               <div className="action-spacer" />
 
               <div className="action-pagination">
-                <span>1 - {mockDocuments.length} of {mockDocuments.length}</span>
+                <span>
+                  {totalDocs > 0
+                    ? `${(page - 1) * limit + 1} - ${Math.min(page * limit, totalDocs)} of ${totalDocs}`
+                    : "0 results"}
+                </span>
                 <div className="action-pagination-nav">
-                  <button disabled><RefreshCw size={14} /></button>
-                  <button disabled><ChevronLeft size={14} /></button>
-                  <button disabled><ChevronRight size={14} /></button>
+                  <button onClick={handleRefresh} title="Refresh">
+                    <RefreshCw size={14} className={loadingDocs ? "spinning" : ""} />
+                  </button>
+                  <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                    <ChevronRight size={14} />
+                  </button>
                 </div>
               </div>
 
               <div className="action-view-toggle">
                 <button
-                  className={`action-view-btn ${viewMode === 'list' ? 'active' : ''}`}
-                  onClick={() => setViewMode('list')}
+                  className={`action-view-btn ${viewMode === "list" ? "active" : ""}`}
+                  onClick={() => setViewMode("list")}
                   title="List view"
                 >
                   <List size={16} />
                 </button>
                 <button
-                  className={`action-view-btn ${viewMode === 'json' ? 'active' : ''}`}
-                  onClick={() => setViewMode('json')}
+                  className={`action-view-btn ${viewMode === "json" ? "active" : ""}`}
+                  onClick={() => setViewMode("json")}
                   title="JSON view"
                 >
                   <Braces size={16} />
                 </button>
                 <button
-                  className={`action-view-btn ${viewMode === 'table' ? 'active' : ''}`}
-                  onClick={() => setViewMode('table')}
+                  className={`action-view-btn ${viewMode === "table" ? "active" : ""}`}
+                  onClick={() => setViewMode("table")}
                   title="Table view"
                 >
                   <Table2 size={16} />
@@ -402,58 +561,56 @@ const DatabaseExplorer = () => {
 
             {/* Data View */}
             <div className="data-view">
-              {mockDocuments.map((doc) => (
-                <div key={doc._id} className="document-card">
-                  <div className="document-card-header">
-                    <div
-                      className={`document-expand-btn ${expandedDocs[doc._id] ? 'expanded' : ''}`}
-                      onClick={() => toggleDocExpand(doc._id)}
-                    >
-                      <ChevronRight size={14} />
-                    </div>
-                    <div className="document-card-actions">
-                      <button className="document-action-btn" title="Edit">
-                        <Edit2 size={14} />
-                      </button>
-                      <button className="document-action-btn" title="Clone">
-                        <Copy size={14} />
-                      </button>
-                      <button className="document-action-btn" title="Copy">
-                        <Clipboard size={14} />
-                      </button>
-                      <button className="document-action-btn danger" title="Delete">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="document-card-content">
-                    {Object.entries(doc).map(([key, value]) => {
-                      const valueType = getValueType(value);
-                      return (
-                        <div key={key} className="document-field">
-                          <span className="document-field-name">{key}</span>
-                          <span className="document-field-colon">:</span>
-                          <span className={`document-field-value ${valueType}`}>
-                            {key === '_id' ? `ObjectId('${value}')` : formatValue(value, valueType)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+              {loadingDocs ? (
+                <div className="data-loading">
+                  <RefreshCw size={24} className="spinning" />
+                  <span>Loading documents...</span>
                 </div>
-              ))}
+              ) : documents.length === 0 ? (
+                <div className="data-empty">
+                  <Database size={48} />
+                  <h3>No documents found</h3>
+                  <p>Select a key group from the left panel</p>
+                </div>
+              ) : (
+                documents.map((doc, index) => (
+                  <div key={doc.key || index} className="document-card">
+                    <div className="document-card-header">
+                      <div
+                        className={`document-expand-btn ${expandedDocs[doc.key] ? "expanded" : ""}`}
+                        onClick={() => toggleDocExpand(doc.key)}
+                      >
+                        <ChevronRight size={14} />
+                      </div>
+                      <div className="document-card-actions">
+                        <button className="document-action-btn" title="Edit">
+                          <Edit2 size={14} />
+                        </button>
+                        <button className="document-action-btn" title="Clone">
+                          <Copy size={14} />
+                        </button>
+                        <button className="document-action-btn" title="Copy">
+                          <Clipboard size={14} />
+                        </button>
+                        <button className="document-action-btn danger" title="Delete">
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="document-card-content">{renderDocValue(doc)}</div>
+                  </div>
+                ))
+              )}
             </div>
           </>
         )}
 
         {/* Schema Tab */}
-        {activeTab === 'schema' && (
+        {activeTab === "schema" && (
           <div className="schema-view">
             <div className="schema-header">
-              <h2 className="schema-title">Schema: {selectedKey}</h2>
-              <p className="schema-subtitle">
-                {mockSchema.keyCount} documents analyzed
-              </p>
+              <h2 className="schema-title">Schema: {selectedKey || "Select a key"}</h2>
+              <p className="schema-subtitle">{mockSchema.keyCount} documents analyzed</p>
             </div>
 
             <table className="schema-table">
@@ -472,9 +629,7 @@ const DatabaseExplorer = () => {
                       <span className="schema-field-name">{field.name}</span>
                     </td>
                     <td>
-                      <span className={`schema-type-badge ${field.type}`}>
-                        {field.type}
-                      </span>
+                      <span className={`schema-type-badge ${field.type}`}>{field.type}</span>
                     </td>
                     <td>
                       <div className="schema-required">
@@ -486,16 +641,14 @@ const DatabaseExplorer = () => {
                         ) : (
                           <>
                             <Circle size={14} className="schema-optional-icon" />
-                            <span style={{ color: 'var(--text-tertiary)' }}>Optional</span>
+                            <span style={{ color: "var(--text-tertiary)" }}>Optional</span>
                           </>
                         )}
                       </div>
                     </td>
                     <td>
                       <span className="schema-samples">
-                        {field.samples.map(s =>
-                          typeof s === 'object' ? JSON.stringify(s) : String(s)
-                        ).join(', ')}
+                        {field.samples.map((s) => (typeof s === "object" ? JSON.stringify(s) : String(s))).join(", ")}
                       </span>
                     </td>
                   </tr>
@@ -506,7 +659,7 @@ const DatabaseExplorer = () => {
         )}
 
         {/* Indexes Tab */}
-        {activeTab === 'indexes' && (
+        {activeTab === "indexes" && (
           <div className="indexes-view">
             {mockIndexes.map((index) => (
               <div key={index.name} className="index-card">
@@ -515,9 +668,7 @@ const DatabaseExplorer = () => {
                   <span className="index-stats">{index.documents} documents</span>
                 </div>
                 <div className="index-fields">
-                  <span style={{ color: 'var(--text-secondary)', marginRight: 8 }}>
-                    Fields:
-                  </span>
+                  <span style={{ color: "var(--text-secondary)", marginRight: 8 }}>Fields:</span>
                   {index.fields.map((field) => (
                     <span key={field} className="index-field-badge">
                       {field}
@@ -530,24 +681,20 @@ const DatabaseExplorer = () => {
         )}
 
         {/* Aggregations Tab - Empty State */}
-        {activeTab === 'aggregations' && (
+        {activeTab === "aggregations" && (
           <div className="empty-state">
             <Activity size={48} className="empty-state-icon" />
             <h3 className="empty-state-title">Aggregations</h3>
-            <p className="empty-state-text">
-              Aggregation pipeline builder coming soon
-            </p>
+            <p className="empty-state-text">Aggregation pipeline builder coming soon</p>
           </div>
         )}
 
         {/* Validation Tab - Empty State */}
-        {activeTab === 'validation' && (
+        {activeTab === "validation" && (
           <div className="empty-state">
             <Check size={48} className="empty-state-icon" />
             <h3 className="empty-state-title">Validation</h3>
-            <p className="empty-state-text">
-              Schema validation rules coming soon
-            </p>
+            <p className="empty-state-text">Schema validation rules coming soon</p>
           </div>
         )}
       </main>
@@ -561,8 +708,12 @@ const DatabaseExplorer = () => {
               <span>CLI</span>
             </div>
             <div className="cli-header-actions">
-              <button className="cli-header-btn" title="Minimize">−</button>
-              <button className="cli-header-btn" onClick={() => setCliOpen(false)} title="Close">×</button>
+              <button className="cli-header-btn" title="Minimize">
+                −
+              </button>
+              <button className="cli-header-btn" onClick={() => setCliOpen(false)} title="Close">
+                ×
+              </button>
             </div>
           </div>
           <div className="cli-content">
@@ -588,7 +739,7 @@ const DatabaseExplorer = () => {
 
       {/* Footer */}
       <footer className="explorer-footer">
-        <div className={`footer-btn ${cliOpen ? 'active' : ''}`} onClick={() => setCliOpen(!cliOpen)}>
+        <div className={`footer-btn ${cliOpen ? "active" : ""}`} onClick={() => setCliOpen(!cliOpen)}>
           <Terminal size={14} />
           CLI
         </div>
@@ -601,9 +752,18 @@ const DatabaseExplorer = () => {
           Profiler
         </div>
       </footer>
+
+      <style>{`
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .spinning {
+          animation: spin 1s linear infinite;
+        }
+      `}</style>
     </div>
   );
 };
 
 export default DatabaseExplorer;
-

@@ -50,15 +50,15 @@
 
 | Task                           | Status | File(s)                           |
 | ------------------------------ | ------ | --------------------------------- |
-| Database alias click handler   | ⬜     | `ConnectionDashboard.jsx`         |
-| Redis client service           | ⬜     | `server/services/redisService.js` |
-| Keys API endpoint              | ⬜     | `server/routes/redis.js`          |
-| Key value API endpoint         | ⬜     | `server/routes/redis.js`          |
-| Frontend redis service         | ⬜     | `src/services/redisService.js`    |
-| Update KeysBrowser (real data) | ⬜     | `KeysBrowser.jsx`                 |
-| Update DataView (real data)    | ⬜     | `DataView.jsx`                    |
-| Loading states                 | ⬜     | Various                           |
-| Error handling                 | ⬜     | Various                           |
+| Database alias click handler   | ✅     | `ConnectionDashboard.jsx`         |
+| Redis client service           | ✅     | `server/services/redisService.js` |
+| Keys API endpoint              | ✅     | `server/routes/redis.js`          |
+| Key value API endpoint         | ✅     | `server/routes/redis.js`          |
+| Frontend redis service         | ✅     | `src/services/redisService.js`    |
+| Update KeysBrowser (real data) | ✅     | `DatabaseExplorer.jsx`            |
+| Update DataView (real data)    | ✅     | `DatabaseExplorer.jsx`            |
+| Loading states                 | ✅     | `DatabaseExplorer.jsx`            |
+| Error handling                 | ✅     | `DatabaseExplorer.jsx`            |
 
 ---
 
@@ -156,11 +156,11 @@ server/
 
 ## V01 Success Criteria
 
-- [ ] Click on database → opens explorer view
-- [ ] Left panel shows keys/collections list
-- [ ] Right panel has tabbed interface
-- [ ] Documents tab shows data (MongoDB Compass style)
+- [x] Click on database → opens explorer view
+- [x] Left panel shows keys/collections list
+- [x] Right panel has tabbed interface
+- [x] Documents tab shows data (MongoDB Compass style)
 - [ ] Schema tab shows detected field structure
 - [ ] Basic filter query works
-- [ ] Pagination works
-- [ ] Clean, consistent UI matching design system
+- [x] Pagination works
+- [x] Clean, consistent UI matching design system
