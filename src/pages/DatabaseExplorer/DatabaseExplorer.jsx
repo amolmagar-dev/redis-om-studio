@@ -75,6 +75,38 @@ const DatabaseExplorer = () => {
   const [keysPanelWidth, setKeysPanelWidth] = useState(280);
   const [isResizing, setIsResizing] = useState(false);
 
+  // Query tabs state - each tab represents an open collection
+  // Load from localStorage on init
+  const [queryTabs, setQueryTabs] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`redis-tabs-${connectionId}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [activeQueryTab, setActiveQueryTab] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`redis-active-tab-${connectionId}`);
+      return saved || null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Saved queries state
+  const [savedQueries, setSavedQueries] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`redis-saved-queries-${connectionId}`);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showSaveQueryModal, setShowSaveQueryModal] = useState(false);
+  const [pendingCloseTab, setPendingCloseTab] = useState(null);
+  const [saveQueryName, setSaveQueryName] = useState("");
+
   // Loading & Error State
   const [loadingKeys, setLoadingKeys] = useState(true);
   const [loadingDocs, setLoadingDocs] = useState(false);
@@ -109,6 +141,37 @@ const DatabaseExplorer = () => {
   // Selection state for bulk operations
   const [selectedDocs, setSelectedDocs] = useState(new Set());
 
+  // Persist tabs to localStorage
+  useEffect(() => {
+    localStorage.setItem(`redis-tabs-${connectionId}`, JSON.stringify(queryTabs));
+  }, [queryTabs, connectionId]);
+
+  useEffect(() => {
+    if (activeQueryTab) {
+      localStorage.setItem(`redis-active-tab-${connectionId}`, activeQueryTab);
+    } else {
+      localStorage.removeItem(`redis-active-tab-${connectionId}`);
+    }
+  }, [activeQueryTab, connectionId]);
+
+  useEffect(() => {
+    localStorage.setItem(`redis-saved-queries-${connectionId}`, JSON.stringify(savedQueries));
+  }, [savedQueries, connectionId]);
+
+  // Restore selectedKey from active tab on mount
+  useEffect(() => {
+    if (activeQueryTab && queryTabs.length > 0) {
+      const tab = queryTabs.find((t) => t.id === activeQueryTab);
+      if (tab) {
+        setSelectedKey(tab.key);
+        if (tab.filter) {
+          setFilterQuery(JSON.stringify(tab.filter));
+          setActiveFilter(tab.filter);
+        }
+      }
+    }
+  }, []); // Only on mount
+
   // Fetch keys on mount
   useEffect(() => {
     fetchKeys();
@@ -117,10 +180,15 @@ const DatabaseExplorer = () => {
 
   // Fetch documents when key is selected or filter changes
   useEffect(() => {
-    if (selectedKey) {
+    if (selectedKey && activeQueryTab) {
       fetchDocuments(selectedKey, activeFilter);
+    } else {
+      // Clear documents when no tab is selected
+      setDocuments([]);
+      setTotalDocs(0);
+      setTotalPages(1);
     }
-  }, [selectedKey, page, activeFilter]);
+  }, [selectedKey, page, activeFilter, activeQueryTab]);
 
   // Update CLI on connection
   useEffect(() => {
@@ -301,8 +369,161 @@ const DatabaseExplorer = () => {
     : indexes;
 
   const handleKeySelect = (keyName) => {
-    setSelectedKey(keyName);
+    // Check if this key is already open in a tab
+    const existingTab = queryTabs.find((tab) => tab.key === keyName);
+
+    if (existingTab) {
+      // Switch to existing tab
+      setActiveQueryTab(existingTab.id);
+      setSelectedKey(keyName);
+    } else {
+      // Create new tab
+      const newTab = {
+        id: `tab-${Date.now()}`,
+        key: keyName,
+        label: keyName,
+      };
+      setQueryTabs((prev) => [...prev, newTab]);
+      setActiveQueryTab(newTab.id);
+      setSelectedKey(keyName);
+    }
     setPage(1); // Reset pagination
+  };
+
+  const handleCloseTab = (tabId, e) => {
+    e.stopPropagation(); // Prevent tab activation when clicking close
+
+    // Check if this tab has an active filter
+    const tabToClose = queryTabs.find((t) => t.id === tabId);
+    if (tabToClose && tabToClose.filter && Object.keys(tabToClose.filter).length > 0) {
+      // Ask if user wants to save the query
+      setPendingCloseTab(tabId);
+      setSaveQueryName(`${tabToClose.key} - ${new Date().toLocaleDateString()}`);
+      setShowSaveQueryModal(true);
+      return;
+    }
+
+    // Also check current activeFilter if this is the active tab
+    if (tabId === activeQueryTab && activeFilter && Object.keys(activeFilter).length > 0) {
+      setPendingCloseTab(tabId);
+      setSaveQueryName(`${selectedKey} - ${new Date().toLocaleDateString()}`);
+      setShowSaveQueryModal(true);
+      return;
+    }
+
+    // Close directly if no filter
+    closeTabDirectly(tabId);
+  };
+
+  const closeTabDirectly = (tabId) => {
+    setQueryTabs((prev) => {
+      const newTabs = prev.filter((tab) => tab.id !== tabId);
+
+      // If we're closing the active tab, switch to another
+      if (activeQueryTab === tabId) {
+        if (newTabs.length > 0) {
+          // Switch to the last tab
+          const lastTab = newTabs[newTabs.length - 1];
+          setActiveQueryTab(lastTab.id);
+          setSelectedKey(lastTab.key);
+          // Reset filter for new tab
+          setFilterQuery("{}");
+          setActiveFilter(null);
+        } else {
+          // No tabs left, go back to My Queries
+          setActiveQueryTab(null);
+          setSelectedKey(null);
+          setFilterQuery("{}");
+          setActiveFilter(null);
+        }
+      }
+
+      return newTabs;
+    });
+  };
+
+  const handleSaveQuery = () => {
+    if (!saveQueryName.trim()) return;
+
+    const tabToClose = queryTabs.find((t) => t.id === pendingCloseTab);
+    const filter = tabToClose?.filter || activeFilter;
+    const collection = tabToClose?.key || selectedKey;
+
+    const newQuery = {
+      id: `query-${Date.now()}`,
+      name: saveQueryName.trim(),
+      collection,
+      filter,
+      createdAt: new Date().toISOString(),
+    };
+
+    setSavedQueries((prev) => [...prev, newQuery]);
+    setShowSaveQueryModal(false);
+    setSaveQueryName("");
+
+    // Now close the tab
+    if (pendingCloseTab) {
+      closeTabDirectly(pendingCloseTab);
+      setPendingCloseTab(null);
+    }
+
+    setToast({ type: "success", message: "Query saved!" });
+  };
+
+  const handleDiscardQuery = () => {
+    setShowSaveQueryModal(false);
+    setSaveQueryName("");
+    if (pendingCloseTab) {
+      closeTabDirectly(pendingCloseTab);
+      setPendingCloseTab(null);
+    }
+  };
+
+  const handleLoadSavedQuery = (query) => {
+    // Open the collection in a new tab with the saved filter
+    const existingTab = queryTabs.find((tab) => tab.key === query.collection);
+
+    if (existingTab) {
+      // Update existing tab with the filter
+      setQueryTabs((prev) => prev.map((tab) => (tab.id === existingTab.id ? { ...tab, filter: query.filter } : tab)));
+      setActiveQueryTab(existingTab.id);
+      setSelectedKey(query.collection);
+    } else {
+      // Create new tab with filter
+      const newTab = {
+        id: `tab-${Date.now()}`,
+        key: query.collection,
+        label: query.collection,
+        filter: query.filter,
+      };
+      setQueryTabs((prev) => [...prev, newTab]);
+      setActiveQueryTab(newTab.id);
+      setSelectedKey(query.collection);
+    }
+
+    setFilterQuery(JSON.stringify(query.filter));
+    setActiveFilter(query.filter);
+    setPage(1);
+  };
+
+  const handleDeleteSavedQuery = (queryId, e) => {
+    e.stopPropagation();
+    setSavedQueries((prev) => prev.filter((q) => q.id !== queryId));
+    setToast({ type: "success", message: "Query deleted" });
+  };
+
+  const handleTabClick = (tab) => {
+    setActiveQueryTab(tab.id);
+    setSelectedKey(tab.key);
+    // Restore filter if tab has one
+    if (tab.filter) {
+      setFilterQuery(JSON.stringify(tab.filter));
+      setActiveFilter(tab.filter);
+    } else {
+      setFilterQuery("{}");
+      setActiveFilter(null);
+    }
+    setPage(1);
   };
 
   const handleRefresh = () => {
@@ -347,6 +568,11 @@ const DatabaseExplorer = () => {
     setFilterError(null);
     setActiveFilter(filter);
     setPage(1); // Reset to first page when filter changes
+
+    // Store filter in current tab
+    if (activeQueryTab) {
+      setQueryTabs((prev) => prev.map((tab) => (tab.id === activeQueryTab ? { ...tab, filter } : tab)));
+    }
   };
 
   // Reset filter
@@ -720,7 +946,7 @@ const DatabaseExplorer = () => {
             filteredKeys.map((keyItem) => (
               <div
                 key={keyItem.name}
-                className={`key-item ${selectedKey === keyItem.name ? "selected" : ""}`}
+                className={`key-item ${selectedKey === keyItem.name && activeQueryTab ? "selected" : ""}`}
                 onClick={() => handleKeySelect(keyItem.name)}
               >
                 <div className={`key-type-icon ${keyItem.type}`}>
@@ -750,20 +976,30 @@ const DatabaseExplorer = () => {
       <main className="content-panel">
         {/* Query Tabs */}
         <div className="query-tabs">
-          <div className="query-tab">
+          <div
+            className={`query-tab ${activeQueryTab === null ? "active" : ""}`}
+            onClick={() => {
+              setActiveQueryTab(null);
+              setSelectedKey(null);
+            }}
+          >
             <Folder size={14} />
             My Queries
           </div>
-          {selectedKey && (
-            <div className="query-tab active">
+          {queryTabs.map((tab) => (
+            <div
+              key={tab.id}
+              className={`query-tab ${activeQueryTab === tab.id ? "active" : ""}`}
+              onClick={() => handleTabClick(tab)}
+            >
               <Hash size={14} />
-              {selectedKey}
-              <span className="query-tab-close">
+              {tab.label}
+              <span className="query-tab-close" onClick={(e) => handleCloseTab(tab.id, e)}>
                 <X size={12} />
               </span>
             </div>
-          )}
-          <div className="query-tab-add">
+          ))}
+          <div className="query-tab-add" title="Open a collection from the left panel">
             <Plus size={16} />
           </div>
         </div>
@@ -804,8 +1040,8 @@ const DatabaseExplorer = () => {
           </div>
         </div>
 
-        {/* Query Bar */}
-        {activeTab === "documents" && (
+        {/* Query Bar - Only show when a collection tab is active */}
+        {activeTab === "documents" && activeQueryTab && (
           <>
             <div className="query-bar">
               <div className={`query-filter ${filterError ? "error" : ""} ${activeFilter ? "active" : ""}`}>
@@ -937,7 +1173,7 @@ const DatabaseExplorer = () => {
                 <div className="data-empty">
                   <Database size={48} />
                   <h3>No documents found</h3>
-                  <p>Select a key group from the left panel or add a new document</p>
+                  <p>This collection is empty. Add a new document to get started.</p>
                   <button className="btn-add-first" onClick={handleAddData}>
                     <Plus size={16} />
                     Add Document
@@ -987,6 +1223,48 @@ const DatabaseExplorer = () => {
               )}
             </div>
           </>
+        )}
+
+        {/* Welcome state when Documents tab is active but no collection is selected */}
+        {activeTab === "documents" && !activeQueryTab && (
+          <div className="data-view">
+            {savedQueries.length > 0 ? (
+              <div className="my-queries-view">
+                <div className="my-queries-header">
+                  <h2>My Queries</h2>
+                  <p>Select a collection from the left panel to explore data, or load a saved query</p>
+                </div>
+                <div className="saved-queries-list">
+                  <h3>Saved Queries</h3>
+                  {savedQueries.map((query) => (
+                    <div key={query.id} className="saved-query-item" onClick={() => handleLoadSavedQuery(query)}>
+                      <div className="saved-query-info">
+                        <span className="saved-query-name">{query.name}</span>
+                        <span className="saved-query-collection">
+                          <Hash size={12} />
+                          {query.collection}
+                        </span>
+                        <code className="saved-query-filter">{JSON.stringify(query.filter)}</code>
+                      </div>
+                      <button
+                        className="saved-query-delete"
+                        onClick={(e) => handleDeleteSavedQuery(query.id, e)}
+                        title="Delete query"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="data-empty welcome-state">
+                <Database size={48} />
+                <h3>Welcome to Redis OM Studio</h3>
+                <p>Select a collection from the left panel to view documents</p>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Schema Tab */}
@@ -1220,6 +1498,42 @@ const DatabaseExplorer = () => {
 
       {/* Toast notifications */}
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+
+      {/* Save Query Modal */}
+      {showSaveQueryModal && (
+        <div className="save-query-modal-overlay">
+          <div className="save-query-modal">
+            <h3>Save Query?</h3>
+            <p>Do you want to save this filter query before closing?</p>
+            <input
+              type="text"
+              value={saveQueryName}
+              onChange={(e) => setSaveQueryName(e.target.value)}
+              placeholder="Query name"
+              className="save-query-input"
+              autoFocus
+            />
+            <div className="save-query-actions">
+              <button className="save-query-btn discard" onClick={handleDiscardQuery}>
+                Don't Save
+              </button>
+              <button
+                className="save-query-btn cancel"
+                onClick={() => {
+                  setShowSaveQueryModal(false);
+                  setPendingCloseTab(null);
+                  setSaveQueryName("");
+                }}
+              >
+                Cancel
+              </button>
+              <button className="save-query-btn save" onClick={handleSaveQuery}>
+                Save Query
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <style>{`
         @keyframes spin {
