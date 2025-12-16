@@ -656,6 +656,51 @@ class RedisService {
   }
 
   /**
+   * Delete all keys matching a filter for a specific prefix
+   */
+  async deleteFilteredKeys(connectionId, prefix, filter = null) {
+    const client = await this.getConnection(connectionId);
+
+    // Get all keys matching prefix
+    const pattern = prefix.includes(":") ? `${prefix}*` : `${prefix}:*`;
+    const allKeys = await this.scanKeys(connectionId, pattern);
+
+    // If no keys with colon, try exact prefix match
+    if (allKeys.length === 0) {
+      const exactKeys = await this.scanKeys(connectionId, prefix);
+      if (exactKeys.length > 0) {
+        allKeys.push(...exactKeys);
+      }
+    }
+
+    // If there's a filter, fetch all documents and filter them
+    let keysToDelete = [];
+    if (filter && Object.keys(filter).length > 0) {
+      for (const keyName of allKeys) {
+        const doc = await this.getKeyValue(connectionId, keyName);
+        if (doc && this.matchesFilter(doc, filter)) {
+          keysToDelete.push(keyName);
+        }
+      }
+    } else {
+      // No filter - delete all keys with this prefix
+      keysToDelete = allKeys;
+    }
+
+    // Delete the keys
+    let deleted = 0;
+    if (keysToDelete.length > 0) {
+      deleted = await client.del(keysToDelete);
+    }
+
+    return {
+      deleted,
+      total: keysToDelete.length,
+      keys: keysToDelete,
+    };
+  }
+
+  /**
    * Clone a key to a new key name
    */
   async cloneKey(connectionId, sourceKey, targetKey) {

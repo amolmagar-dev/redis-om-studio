@@ -441,6 +441,37 @@ router.post('/:connId/keys/delete', async (req, res) => {
 });
 
 /**
+ * POST /api/redis/:connId/keys/delete-filtered
+ * Delete all keys matching a filter for a specific prefix
+ */
+router.post('/:connId/keys/delete-filtered', async (req, res) => {
+  const { connId } = req.params;
+  const { prefix, filter } = req.body;
+
+  if (!prefix) {
+    return res.status(400).json({
+      success: false,
+      message: 'Prefix is required'
+    });
+  }
+
+  try {
+    const result = await redisService.deleteFilteredKeys(connId, prefix, filter);
+
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('[Redis] Error deleting filtered keys:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to delete filtered keys'
+    });
+  }
+});
+
+/**
  * POST /api/redis/:connId/key/:keyName/clone
  * Clone a key
  */

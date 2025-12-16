@@ -642,16 +642,28 @@ const DatabaseExplorer = () => {
     setConfirmModalOpen(true);
   };
 
-  // Open delete confirmation for selected documents (or all if none selected)
+  // Open delete confirmation for selected documents or all filtered/current page items
   const handleDeleteSelected = () => {
     if (documents.length === 0) return;
     
-    // If no items selected, delete all current documents
-    const keysToDelete = selectedDocs.size > 0 
-      ? Array.from(selectedDocs)
-      : documents.map(d => d.key);
+    // Priority: selected items > all filtered results > all current page items
+    if (selectedDocs.size > 0) {
+      // Delete only selected items
+      setDeleteTarget({ keys: Array.from(selectedDocs) });
+    } else if (isFiltered && totalDocs > 0) {
+      // Delete all filtered results
+      setDeleteTarget({ 
+        keys: 'ALL_FILTERED', 
+        isAllFiltered: true, 
+        filter: activeFilter, 
+        collection: selectedKey,
+        totalCount: totalDocs 
+      });
+    } else {
+      // Delete all items on current page
+      setDeleteTarget({ keys: documents.map(d => d.key) });
+    }
     
-    setDeleteTarget({ keys: keysToDelete });
     setConfirmModalOpen(true);
   };
 
@@ -680,10 +692,16 @@ const DatabaseExplorer = () => {
       if (deleteTarget.key) {
         await redisService.deleteKey(connectionId, deleteTarget.key);
         setToast({ type: "success", message: `Deleted ${deleteTarget.key}` });
+      } else if (deleteTarget.isAllFiltered) {
+        // Delete all filtered results
+        setToast({ type: "info", message: "Deleting all filtered results..." });
+        await redisService.deleteFilteredKeys(connectionId, deleteTarget.collection, deleteTarget.filter);
+        setToast({ type: "success", message: `Deleted ${deleteTarget.totalCount} filtered documents` });
+        setSelectedDocs(new Set());
       } else if (deleteTarget.keys) {
         await redisService.deleteKeys(connectionId, deleteTarget.keys);
         setToast({ type: "success", message: `Deleted ${deleteTarget.keys.length} documents` });
-        setSelectedDocs(new Set()); // Clear selection
+        setSelectedDocs(new Set());
       }
       setConfirmModalOpen(false);
       setDeleteTarget(null);
@@ -706,7 +724,7 @@ const DatabaseExplorer = () => {
     setSelectedDocs(newSelected);
   };
 
-  // Select/deselect all documents
+  // Select/deselect all documents on current page
   const toggleSelectAll = () => {
     if (selectedDocs.size === documents.length) {
       setSelectedDocs(new Set());
@@ -716,8 +734,31 @@ const DatabaseExplorer = () => {
   };
 
   // Export documents as JSON
-  const handleExportData = () => {
-    const dataToExport = selectedDocs.size > 0 ? documents.filter((d) => selectedDocs.has(d.key)) : documents;
+  const handleExportData = async () => {
+    let dataToExport;
+    let exportCount;
+    
+    // Priority: selected items > all filtered results > all current page items
+    if (selectedDocs.size > 0) {
+      // Export only selected items
+      dataToExport = documents.filter((d) => selectedDocs.has(d.key));
+      exportCount = dataToExport.length;
+    } else if (isFiltered && totalDocs > 0) {
+      // Export all filtered results - fetch all pages
+      setToast({ type: "info", message: "Exporting all filtered results..." });
+      try {
+        const allData = await redisService.getDocuments(connectionId, selectedKey, 1, totalDocs, activeFilter);
+        dataToExport = allData.documents || [];
+        exportCount = dataToExport.length;
+      } catch (err) {
+        setToast({ type: "error", message: "Failed to export all results" });
+        return;
+      }
+    } else {
+      // Export all items on current page
+      dataToExport = documents;
+      exportCount = dataToExport.length;
+    }
 
     const exportData = dataToExport.map((d) => ({
       key: d.key,
@@ -735,7 +776,7 @@ const DatabaseExplorer = () => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    setToast({ type: "success", message: `Exported ${exportData.length} documents` });
+    setToast({ type: "success", message: `Exported ${exportCount} documents` });
   };
 
   // Render a JSON value recursively
@@ -1122,7 +1163,7 @@ const DatabaseExplorer = () => {
                 disabled={documents.length === 0}
               >
                 <Download size={14} />
-                EXPORT {selectedDocs.size > 0 ? `(${selectedDocs.size})` : `(${documents.length})`}
+                EXPORT {selectedDocs.size > 0 ? `(${selectedDocs.size})` : isFiltered ? `(${totalDocs})` : `(${documents.length})`}
               </button>
               <button
                 className="action-btn action-btn-default"
@@ -1141,7 +1182,7 @@ const DatabaseExplorer = () => {
                 onClick={handleDeleteSelected}
               >
                 <Trash2 size={14} />
-                DELETE {selectedDocs.size > 0 ? `(${selectedDocs.size})` : `(${documents.length})`}
+                DELETE {selectedDocs.size > 0 ? `(${selectedDocs.size})` : isFiltered ? `(${totalDocs})` : `(${documents.length})`}
               </button>
 
               <div className="action-spacer" />
@@ -1590,7 +1631,9 @@ const DatabaseExplorer = () => {
         onConfirm={handleConfirmDelete}
         title="Delete Document(s)"
         message={
-          deleteTarget?.keys
+          deleteTarget?.isAllFiltered
+            ? `Are you sure you want to delete ${deleteTarget.totalCount} filtered document(s)? This action cannot be undone.`
+            : deleteTarget?.keys
             ? `Are you sure you want to delete ${deleteTarget.keys.length} document(s)? This action cannot be undone.`
             : `Are you sure you want to delete "${deleteTarget?.key}"? This action cannot be undone.`
         }

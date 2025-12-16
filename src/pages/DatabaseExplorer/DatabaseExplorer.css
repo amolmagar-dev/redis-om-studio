@@ -607,6 +607,40 @@
   flex: 1;
 }
 
+/* Select All Banner */
+.select-all-banner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: rgba(34, 197, 94, 0.15);
+  border-bottom: 1px solid var(--status-success);
+  color: var(--status-success);
+  font-size: var(--text-sm);
+  z-index: 5;
+}
+
+.select-all-banner-clear {
+  margin-left: auto;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  background: transparent;
+  border: 1px solid var(--status-success);
+  color: var(--status-success);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.select-all-banner-clear:hover {
+  background: var(--status-success);
+  color: white;
+}
+
 .action-pagination {
   display: flex;
   align-items: center;

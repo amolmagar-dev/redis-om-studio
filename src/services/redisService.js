@@ -251,6 +251,24 @@ export async function deleteKeys(connectionId, keys) {
 }
 
 /**
+ * Delete all filtered keys matching a filter
+ */
+export async function deleteFilteredKeys(connectionId, prefix, filter = null) {
+  const response = await fetch(`${API_BASE}/${connectionId}/keys/delete-filtered`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prefix, filter })
+  });
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'Failed to delete filtered keys');
+  }
+
+  return data.data;
+}
+
+/**
  * Clone a key
  */
 export async function cloneKey(connectionId, sourceKey, targetKey) {
@@ -302,6 +320,7 @@ export default {
   updateKey,
   deleteKey,
   deleteKeys,
+  deleteFilteredKeys,
   cloneKey,
   renameKey
 };
