@@ -237,38 +237,104 @@ const DatabaseExplorer = () => {
     }
   };
 
+  // Render a JSON value recursively
+  const renderJsonValue = (value, depth = 0) => {
+    if (value === null || value === undefined) {
+      return <span className="document-field-value null">null</span>;
+    }
+    
+    if (Array.isArray(value)) {
+      if (value.length === 0) return <span className="document-field-value array">[]</span>;
+      return (
+        <span className="document-field-value array">
+          [...]
+          <span className="array-length">({value.length} items)</span>
+        </span>
+      );
+    }
+    
+    if (typeof value === "object") {
+      const entries = Object.entries(value);
+      if (entries.length === 0) return <span className="document-field-value object">{"{}"}</span>;
+      return <span className="document-field-value object">{"{...}"}</span>;
+    }
+    
+    if (typeof value === "boolean") {
+      return <span className="document-field-value boolean">{value.toString()}</span>;
+    }
+    
+    if (typeof value === "number") {
+      return <span className="document-field-value number">{value}</span>;
+    }
+    
+    // String
+    const strValue = String(value);
+    // Truncate long strings
+    const displayValue = strValue.length > 100 ? strValue.substring(0, 100) + "..." : strValue;
+    return <span className="document-field-value string">"{displayValue}"</span>;
+  };
+
   // Render document value (handles nested objects)
   const renderDocValue = (doc) => {
-    if (doc.type === "hash" && typeof doc.value === "object") {
+    // Handle hash type with object value
+    if (doc.type === "hash" && typeof doc.value === "object" && doc.value !== null) {
       return Object.entries(doc.value).map(([key, value]) => {
         const valueType = getValueType(value);
         return (
           <div key={key} className="document-field">
-            <span className="document-field-name">{key}</span>
+            <span className="document-field-name">"{key}"</span>
             <span className="document-field-colon">:</span>
-            <span className={`document-field-value ${valueType}`}>{formatValue(value)}</span>
+            {renderJsonValue(value)}
           </div>
         );
       });
     }
 
-    // For string/other types, show key and value
+    // Handle ReJSON-RL (RedisJSON) type
+    if (doc.type === "ReJSON-RL" && typeof doc.value === "object" && doc.value !== null) {
+      return (
+        <>
+          <div className="document-json-wrapper">
+            {Object.entries(doc.value).map(([key, value]) => (
+              <div key={key} className="document-field">
+                <span className="document-field-name">"{key}"</span>
+                <span className="document-field-colon">:</span>
+                {renderJsonValue(value)}
+              </div>
+            ))}
+          </div>
+        </>
+      );
+    }
+
+    // For string type that contains parsed JSON
+    if (doc.type === "string" && typeof doc.value === "object" && doc.value !== null) {
+      return Object.entries(doc.value).map(([key, value]) => (
+        <div key={key} className="document-field">
+          <span className="document-field-name">"{key}"</span>
+          <span className="document-field-colon">:</span>
+          {renderJsonValue(value)}
+        </div>
+      ));
+    }
+
+    // For other types, show key, type, and value
     return (
       <>
         <div className="document-field">
-          <span className="document-field-name">key</span>
+          <span className="document-field-name">"key"</span>
           <span className="document-field-colon">:</span>
           <span className="document-field-value string">"{doc.key}"</span>
         </div>
         <div className="document-field">
-          <span className="document-field-name">type</span>
+          <span className="document-field-name">"type"</span>
           <span className="document-field-colon">:</span>
           <span className="document-field-value string">"{doc.type}"</span>
         </div>
         <div className="document-field">
-          <span className="document-field-name">value</span>
+          <span className="document-field-name">"value"</span>
           <span className="document-field-colon">:</span>
-          <span className={`document-field-value ${getValueType(doc.value)}`}>{formatValue(doc.value)}</span>
+          {renderJsonValue(doc.value)}
         </div>
       </>
     );

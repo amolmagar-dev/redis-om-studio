@@ -671,7 +671,36 @@
 .document-field-value.date { color: #9cdcfe; }
 .document-field-value.objectId { color: #dcdcaa; }
 .document-field-value.array { color: #c586c0; }
-.document-field-value.null { color: var(--text-tertiary); }
+.document-field-value.object { color: #9cdcfe; }
+.document-field-value.null { color: var(--text-tertiary); font-style: italic; }
+
+.document-field-name {
+  color: #9cdcfe;
+  margin-right: var(--space-2);
+}
+
+.array-length {
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  margin-left: var(--space-1);
+}
+
+.document-json-wrapper {
+  position: relative;
+}
+
+.document-json-wrapper::before {
+  content: '{';
+  color: var(--text-tertiary);
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.document-json-wrapper::after {
+  content: '}';
+  color: var(--text-tertiary);
+}
 
 .document-card-actions {
   display: flex;

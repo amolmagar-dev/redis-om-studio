@@ -1,12 +1,12 @@
 /**
  * Redis Service
- * 
+ *
  * Manages Redis connections and provides methods for interacting with Redis.
  * Caches active connections for reuse.
  */
 
-import { createClient } from 'redis';
-import { databaseService } from '../database/index.js';
+import { createClient } from "redis";
+import { databaseService } from "../database/index.js";
 
 class RedisService {
   constructor() {
@@ -31,11 +31,11 @@ class RedisService {
     // Get connection details from database
     const connConfig = databaseService.getConnectionById(connectionId);
     if (!connConfig) {
-      throw new Error('Connection not found');
+      throw new Error("Connection not found");
     }
 
     // Build Redis URL
-    let url = 'redis://';
+    let url = "redis://";
     if (connConfig.username && connConfig.password) {
       url += `${connConfig.username}:${connConfig.password}@`;
     } else if (connConfig.password) {
@@ -49,14 +49,14 @@ class RedisService {
       socket: {
         connectTimeout: 5000,
         reconnectStrategy: (retries) => {
-          if (retries > 3) return new Error('Max retries reached');
+          if (retries > 3) return new Error("Max retries reached");
           return Math.min(retries * 100, 3000);
-        }
-      }
+        },
+      },
     });
 
     // Handle errors
-    client.on('error', (err) => {
+    client.on("error", (err) => {
       console.error(`[Redis] Connection ${connectionId} error:`, err.message);
     });
 
@@ -100,15 +100,15 @@ class RedisService {
   /**
    * Scan all keys matching a pattern
    */
-  async scanKeys(connectionId, pattern = '*', count = 1000) {
+  async scanKeys(connectionId, pattern = "*", count = 1000) {
     const client = await this.getConnection(connectionId);
     const keys = [];
-    
+
     let cursor = 0;
     do {
       const result = await client.scan(cursor, {
         MATCH: pattern,
-        COUNT: count
+        COUNT: count,
       });
       cursor = result.cursor;
       keys.push(...result.keys);
@@ -120,10 +120,10 @@ class RedisService {
   /**
    * Get keys with their types (batched for performance)
    */
-  async getKeysWithTypes(connectionId, pattern = '*') {
+  async getKeysWithTypes(connectionId, pattern = "*") {
     const client = await this.getConnection(connectionId);
     const keyNames = await this.scanKeys(connectionId, pattern);
-    
+
     if (keyNames.length === 0) {
       return [];
     }
@@ -138,7 +138,7 @@ class RedisService {
     // Combine keys with types
     const keys = keyNames.map((key, index) => ({
       key,
-      type: types[index] || 'unknown'
+      type: types[index] || "unknown",
     }));
 
     return keys;
@@ -149,21 +149,21 @@ class RedisService {
    */
   groupKeysByPrefix(keys) {
     const groups = new Map();
-    
+
     for (const keyInfo of keys) {
       // Extract prefix (everything before first :)
-      const colonIndex = keyInfo.key.indexOf(':');
+      const colonIndex = keyInfo.key.indexOf(":");
       const prefix = colonIndex > 0 ? keyInfo.key.substring(0, colonIndex) : keyInfo.key;
-      
+
       if (!groups.has(prefix)) {
         groups.set(prefix, {
           name: prefix,
           type: keyInfo.type,
           keys: [],
-          count: 0
+          count: 0,
         });
       }
-      
+
       const group = groups.get(prefix);
       group.keys.push(keyInfo);
       group.count++;
@@ -171,12 +171,12 @@ class RedisService {
 
     // Convert to array and calculate percentages
     const total = keys.length;
-    const groupArray = Array.from(groups.values()).map(group => ({
+    const groupArray = Array.from(groups.values()).map((group) => ({
       name: group.name,
       type: group.type,
       count: group.count,
       percentage: total > 0 ? Math.round((group.count / total) * 100) : 0,
-      keys: group.keys
+      keys: group.keys,
     }));
 
     // Sort by count descending
@@ -184,7 +184,7 @@ class RedisService {
 
     return {
       groups: groupArray,
-      total
+      total,
     };
   }
 
@@ -193,17 +193,17 @@ class RedisService {
    */
   async getKeyValue(connectionId, keyName) {
     const client = await this.getConnection(connectionId);
-    
+
     // Get key type
     const type = await client.type(keyName);
-    
-    if (type === 'none') {
+
+    if (type === "none") {
       return null;
     }
 
     let value;
     switch (type) {
-      case 'string':
+      case "string":
         value = await client.get(keyName);
         // Try to parse as JSON
         try {
@@ -212,29 +212,57 @@ class RedisService {
           // Keep as string
         }
         break;
-        
-      case 'hash':
+
+      case "hash":
         value = await client.hGetAll(keyName);
         break;
-        
-      case 'list':
+
+      case "list":
         value = await client.lRange(keyName, 0, -1);
         break;
-        
-      case 'set':
+
+      case "set":
         value = await client.sMembers(keyName);
         break;
-        
-      case 'zset':
+
+      case "zset":
         const members = await client.zRangeWithScores(keyName, 0, -1);
-        value = members.map(m => ({ member: m.value, score: m.score }));
+        value = members.map((m) => ({ member: m.value, score: m.score }));
         break;
-        
-      case 'stream':
-        value = await client.xRange(keyName, '-', '+', { COUNT: 100 });
+
+      case "stream":
+        value = await client.xRange(keyName, "-", "+", { COUNT: 100 });
         break;
-        
+
+      // RedisJSON types (ReJSON-RL)
+      case "ReJSON-RL":
+        try {
+          // Use JSON.GET command to fetch the JSON document
+          const jsonValue = await client.json.get(keyName);
+          value = jsonValue;
+        } catch (err) {
+          console.error(`[Redis] Error fetching JSON for ${keyName}:`, err.message);
+          // Fallback: try to get as raw command
+          try {
+            const rawJson = await client.sendCommand(["JSON.GET", keyName]);
+            value = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
+          } catch {
+            value = null;
+          }
+        }
+        break;
+
       default:
+        // For unknown types, try JSON.GET first (might be RedisJSON with different type name)
+        try {
+          const jsonValue = await client.json.get(keyName);
+          if (jsonValue !== null) {
+            value = jsonValue;
+            break;
+          }
+        } catch {
+          // Not a JSON type, continue
+        }
         value = null;
     }
 
@@ -245,7 +273,7 @@ class RedisService {
       key: keyName,
       type,
       value,
-      ttl
+      ttl,
     };
   }
 
@@ -254,11 +282,11 @@ class RedisService {
    */
   async getKeyInfo(connectionId, keyName) {
     const client = await this.getConnection(connectionId);
-    
+
     const [type, ttl, encoding] = await Promise.all([
       client.type(keyName),
       client.ttl(keyName),
-      client.objectEncoding(keyName).catch(() => null)
+      client.objectEncoding(keyName).catch(() => null),
     ]);
 
     // Try to get memory usage (may not be available)
@@ -274,7 +302,7 @@ class RedisService {
       type,
       ttl,
       encoding,
-      memoryUsage
+      memoryUsage,
     };
   }
 
@@ -284,18 +312,18 @@ class RedisService {
   async getServerInfo(connectionId) {
     const client = await this.getConnection(connectionId);
     const info = await client.info();
-    
+
     // Parse info string into object
     const sections = {};
-    let currentSection = 'default';
-    
-    for (const line of info.split('\n')) {
+    let currentSection = "default";
+
+    for (const line of info.split("\n")) {
       const trimmed = line.trim();
-      if (trimmed.startsWith('#')) {
+      if (trimmed.startsWith("#")) {
         currentSection = trimmed.substring(2).toLowerCase();
         sections[currentSection] = {};
-      } else if (trimmed.includes(':')) {
-        const [key, value] = trimmed.split(':');
+      } else if (trimmed.includes(":")) {
+        const [key, value] = trimmed.split(":");
         if (!sections[currentSection]) {
           sections[currentSection] = {};
         }
@@ -311,19 +339,16 @@ class RedisService {
    */
   async getStats(connectionId) {
     const client = await this.getConnection(connectionId);
-    
-    const [dbSize, info] = await Promise.all([
-      client.dbSize(),
-      client.info('memory')
-    ]);
+
+    const [dbSize, info] = await Promise.all([client.dbSize(), client.info("memory")]);
 
     // Parse memory info
     const memoryMatch = info.match(/used_memory_human:(\S+)/);
-    const usedMemory = memoryMatch ? memoryMatch[1] : 'N/A';
+    const usedMemory = memoryMatch ? memoryMatch[1] : "N/A";
 
     return {
       keyCount: dbSize,
-      usedMemory
+      usedMemory,
     };
   }
 
@@ -332,11 +357,11 @@ class RedisService {
    */
   async getDocuments(connectionId, prefix, page = 1, limit = 20) {
     const client = await this.getConnection(connectionId);
-    
+
     // Get all keys matching prefix
-    const pattern = prefix.includes(':') ? `${prefix}*` : `${prefix}:*`;
+    const pattern = prefix.includes(":") ? `${prefix}*` : `${prefix}:*`;
     const allKeys = await this.scanKeys(connectionId, pattern);
-    
+
     // If no keys with colon, try exact prefix match
     if (allKeys.length === 0) {
       const exactKeys = await this.scanKeys(connectionId, prefix);
@@ -346,7 +371,7 @@ class RedisService {
     }
 
     const total = allKeys.length;
-    
+
     // Paginate
     const start = (page - 1) * limit;
     const end = start + limit;
@@ -366,7 +391,7 @@ class RedisService {
       total,
       page,
       limit,
-      totalPages: Math.ceil(total / limit)
+      totalPages: Math.ceil(total / limit),
     };
   }
 }
@@ -374,4 +399,3 @@ class RedisService {
 // Export singleton instance
 export const redisService = new RedisService();
 export default redisService;
-
