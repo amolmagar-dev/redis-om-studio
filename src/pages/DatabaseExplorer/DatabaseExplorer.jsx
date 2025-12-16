@@ -642,10 +642,16 @@ const DatabaseExplorer = () => {
     setConfirmModalOpen(true);
   };
 
-  // Open delete confirmation for selected documents
+  // Open delete confirmation for selected documents (or all if none selected)
   const handleDeleteSelected = () => {
-    if (selectedDocs.size === 0) return;
-    setDeleteTarget({ keys: Array.from(selectedDocs) });
+    if (documents.length === 0) return;
+    
+    // If no items selected, delete all current documents
+    const keysToDelete = selectedDocs.size > 0 
+      ? Array.from(selectedDocs)
+      : documents.map(d => d.key);
+    
+    setDeleteTarget({ keys: keysToDelete });
     setConfirmModalOpen(true);
   };
 
@@ -767,6 +773,28 @@ const DatabaseExplorer = () => {
     // Truncate long strings
     const displayValue = strValue.length > 100 ? strValue.substring(0, 100) + "..." : strValue;
     return <span className="document-field-value string">"{displayValue}"</span>;
+  };
+
+  // Render table cell value (simplified for table view)
+  const renderTableCell = (value) => {
+    if (value === null || value === undefined) {
+      return <span className="table-cell-null">null</span>;
+    }
+    if (Array.isArray(value)) {
+      return <span className="table-cell-array">[{value.length}]</span>;
+    }
+    if (typeof value === "object") {
+      return <span className="table-cell-object">{"{...}"}</span>;
+    }
+    if (typeof value === "boolean") {
+      return <span className={`table-cell-boolean ${value ? "true" : "false"}`}>{value.toString()}</span>;
+    }
+    if (typeof value === "number") {
+      return <span className="table-cell-number">{value}</span>;
+    }
+    const strValue = String(value);
+    const displayValue = strValue.length > 50 ? strValue.substring(0, 50) + "..." : strValue;
+    return <span className="table-cell-string">{displayValue}</span>;
   };
 
   // Render document value (handles nested objects)
@@ -1094,7 +1122,7 @@ const DatabaseExplorer = () => {
                 disabled={documents.length === 0}
               >
                 <Download size={14} />
-                EXPORT {selectedDocs.size > 0 ? `(${selectedDocs.size})` : ""}
+                EXPORT {selectedDocs.size > 0 ? `(${selectedDocs.size})` : `(${documents.length})`}
               </button>
               <button
                 className="action-btn action-btn-default"
@@ -1109,11 +1137,11 @@ const DatabaseExplorer = () => {
               </button>
               <button
                 className="action-btn action-btn-danger"
-                disabled={selectedDocs.size === 0}
+                disabled={documents.length === 0}
                 onClick={handleDeleteSelected}
               >
                 <Trash2 size={14} />
-                DELETE {selectedDocs.size > 0 ? `(${selectedDocs.size})` : ""}
+                DELETE {selectedDocs.size > 0 ? `(${selectedDocs.size})` : `(${documents.length})`}
               </button>
 
               <div className="action-spacer" />
@@ -1163,7 +1191,7 @@ const DatabaseExplorer = () => {
             </div>
 
             {/* Data View */}
-            <div className="data-view">
+            <div className={`data-view ${viewMode}-view`}>
               {loadingDocs ? (
                 <div className="data-loading">
                   <RefreshCw size={24} className="spinning" />
@@ -1179,7 +1207,81 @@ const DatabaseExplorer = () => {
                     Add Document
                   </button>
                 </div>
+              ) : viewMode === "json" ? (
+                /* JSON View - Raw JSON display */
+                <div className="json-view-container">
+                  <pre className="json-view-content">
+                    {JSON.stringify(documents.map(d => ({ key: d.key, value: d.value })), null, 2)}
+                  </pre>
+                </div>
+              ) : viewMode === "table" ? (
+                /* Table View */
+                <div className="table-view-container">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th className="table-checkbox-col">
+                          <input
+                            type="checkbox"
+                            checked={selectedDocs.size === documents.length && documents.length > 0}
+                            onChange={toggleSelectAll}
+                          />
+                        </th>
+                        <th>Key</th>
+                        {/* Dynamic columns based on first document's fields */}
+                        {documents.length > 0 && documents[0].value && typeof documents[0].value === 'object' && 
+                          Object.keys(documents[0].value).slice(0, 6).map((field) => (
+                            <th key={field}>{field}</th>
+                          ))
+                        }
+                        <th className="table-actions-col">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {documents.map((doc, index) => (
+                        <tr 
+                          key={doc.key || index}
+                          className={selectedDocs.has(doc.key) ? "selected" : ""}
+                        >
+                          <td className="table-checkbox-col">
+                            <input
+                              type="checkbox"
+                              checked={selectedDocs.has(doc.key)}
+                              onChange={() => toggleDocSelection(doc.key)}
+                            />
+                          </td>
+                          <td className="table-key-col">
+                            <code>{doc.key?.split(':').pop() || doc.key}</code>
+                          </td>
+                          {doc.value && typeof doc.value === 'object' ? (
+                            Object.keys(documents[0].value).slice(0, 6).map((field) => (
+                              <td key={field} className="table-value-col">
+                                {renderTableCell(doc.value[field])}
+                              </td>
+                            ))
+                          ) : (
+                            <td colSpan={6}>{String(doc.value)}</td>
+                          )}
+                          <td className="table-actions-col">
+                            <div className="table-actions">
+                              <button onClick={() => handleEditDoc(doc)} title="Edit">
+                                <Edit2 size={14} />
+                              </button>
+                              <button onClick={() => handleCopyDoc(doc)} title="Copy">
+                                <Clipboard size={14} />
+                              </button>
+                              <button onClick={() => handleDeleteDoc(doc)} title="Delete" className="danger">
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : (
+                /* List View - Default card display */
                 documents.map((doc, index) => (
                   <div
                     key={doc.key || index}
