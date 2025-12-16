@@ -49,6 +49,15 @@
   --type-stream: #14b8a6;
   --type-json: #f97316;
 
+  /* Value Type Colors (for document display) */
+  --value-string: #ce9178;
+  --value-number: #b5cea8;
+  --value-boolean: #569cd6;
+  --value-date: #9cdcfe;
+  --value-objectId: #dcdcaa;
+  --value-array: #c586c0;
+  --value-null: #808080;
+
   /* Typography */
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;

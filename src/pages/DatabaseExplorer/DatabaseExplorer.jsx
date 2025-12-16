@@ -1,0 +1,609 @@
+import React, { useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  Database,
+  Cloud,
+  Bell,
+  HelpCircle,
+  Settings,
+  Github,
+  RefreshCw,
+  Search,
+  ChevronRight,
+  ChevronDown,
+  Folder,
+  Hash,
+  Terminal,
+  BookOpen,
+  Activity,
+  Plus,
+  X,
+  Filter,
+  ChevronLeft,
+  List,
+  Braces,
+  Table2,
+  Edit2,
+  Copy,
+  Clipboard,
+  Trash2,
+  Check,
+  Circle,
+  Download,
+  Upload,
+  BarChart3,
+  Info
+} from 'lucide-react';
+import {
+  mockKeyGroups,
+  mockDocuments,
+  mockSchema,
+  mockIndexes,
+  mockConnection,
+  mockStats
+} from '../../mock/databaseMockData';
+import './DatabaseExplorer.css';
+
+const DatabaseExplorer = () => {
+  const { connectionId } = useParams();
+  const navigate = useNavigate();
+
+  // State
+  const [selectedKey, setSelectedKey] = useState('categories');
+  const [activeTab, setActiveTab] = useState('documents');
+  const [expandedDocs, setExpandedDocs] = useState({});
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterQuery, setFilterQuery] = useState('{}');
+  const [viewMode, setViewMode] = useState('list');
+  const [keysPanelWidth, setKeysPanelWidth] = useState(280);
+  const [isResizing, setIsResizing] = useState(false);
+  const [cliOpen, setCliOpen] = useState(false);
+  const [cliInput, setCliInput] = useState('');
+  const [cliHistory, setCliHistory] = useState([
+    { type: 'info', text: 'Try Workbench, our advanced CLI. Check out our Quick Guides to learn more about Redis capabilities.' },
+    { type: 'status', text: 'Connecting...' },
+    { type: 'success', text: `Pinging Redis server on ${mockConnection.host}:${mockConnection.port}` },
+    { type: 'success', text: 'Connected.' },
+    { type: 'success', text: 'Ready to execute commands.' },
+  ]);
+
+  // Handle panel resize
+  const handleMouseDown = (e) => {
+    setIsResizing(true);
+    e.preventDefault();
+  };
+
+  const handleMouseMove = (e) => {
+    if (!isResizing) return;
+    const newWidth = e.clientX - 56; // 56px is sidebar width
+    if (newWidth >= 200 && newWidth <= 500) {
+      setKeysPanelWidth(newWidth);
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsResizing(false);
+  };
+
+  // Add/remove event listeners for resize
+  React.useEffect(() => {
+    if (isResizing) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    } else {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    }
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [isResizing]);
+
+  // Toggle document expansion
+  const toggleDocExpand = (docId) => {
+    setExpandedDocs(prev => ({
+      ...prev,
+      [docId]: !prev[docId]
+    }));
+  };
+
+  // Format value for display
+  const formatValue = (value, type) => {
+    if (value === null || value === undefined) return 'null';
+    if (Array.isArray(value)) return `Array (${value.length})`;
+    if (typeof value === 'object') return JSON.stringify(value);
+    if (typeof value === 'boolean') return value.toString();
+    return String(value);
+  };
+
+  // Get value type
+  const getValueType = (value) => {
+    if (value === null || value === undefined) return 'null';
+    if (Array.isArray(value)) return 'array';
+    if (typeof value === 'boolean') return 'boolean';
+    if (typeof value === 'number') return 'number';
+    if (typeof value === 'string') {
+      if (/^\d{4}-\d{2}-\d{2}/.test(value)) return 'date';
+      if (/^[0-9a-fA-F]{24}$/.test(value)) return 'objectId';
+    }
+    return 'string';
+  };
+
+  // Filter keys based on search
+  const filteredKeys = mockKeyGroups.filter(key =>
+    key.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <div 
+      className="database-explorer"
+      style={{ gridTemplateColumns: `56px ${keysPanelWidth}px 1fr` }}
+    >
+      {/* Sidebar */}
+      <div className="explorer-sidebar">
+        <div className="sidebar-icon active" title="Databases">
+          <Database size={22} />
+        </div>
+        <div className="sidebar-icon" title="Cloud">
+          <Cloud size={22} />
+        </div>
+        <div className="sidebar-spacer" />
+        <div className="sidebar-icon" title="Notifications">
+          <Bell size={20} />
+        </div>
+        <div className="sidebar-icon" title="Help">
+          <HelpCircle size={20} />
+        </div>
+        <div className="sidebar-icon" title="Settings">
+          <Settings size={20} />
+        </div>
+        <div className="sidebar-icon" title="GitHub">
+          <Github size={20} />
+        </div>
+      </div>
+
+      {/* Header */}
+      <header className="explorer-header">
+        <div className="header-breadcrumb">
+          <span className="breadcrumb-item clickable" onClick={() => navigate('/')}>
+            Databases
+          </span>
+          <span className="breadcrumb-separator">/</span>
+          <span className="breadcrumb-item clickable">
+            {mockConnection.name}
+            <ChevronDown size={14} />
+          </span>
+          <Info size={14} style={{ marginLeft: 4, color: 'var(--text-tertiary)' }} />
+        </div>
+        <div className="header-status">
+          <div className="memory-indicator">
+            <BarChart3 size={14} />
+            <span>{mockStats.memoryUsage}</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Keys Panel */}
+      <aside className="keys-panel">
+        <div className="keys-toolbar">
+          <button className="btn-icon" title="Refresh">
+            <RefreshCw size={16} />
+          </button>
+          <button className="btn-icon" title="Scan">
+            <Database size={16} />
+          </button>
+          <div className="key-type-filter">
+            <select defaultValue="all">
+              <option value="all">All Key Types</option>
+              <option value="hash">Hash</option>
+              <option value="string">String</option>
+              <option value="list">List</option>
+              <option value="set">Set</option>
+              <option value="zset">Sorted Set</option>
+              <option value="json">JSON</option>
+            </select>
+          </div>
+          <div className="keys-search">
+            <input
+              type="text"
+              placeholder="Filter by Key Name or Pattern"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="keys-stats">
+          <div className="keys-stats-left">
+            <span>Results: <strong>{mockStats.totalKeys}</strong></span>
+            <span style={{ color: 'var(--text-tertiary)' }}>
+              Scanned {mockStats.scannedKeys} / {mockStats.totalKeys}
+            </span>
+          </div>
+          <div className="keys-stats-right">
+            <span>Last refresh: 5 min</span>
+            <RefreshCw size={12} />
+            <span style={{ marginLeft: 8 }}>Columns</span>
+            <List size={12} />
+          </div>
+        </div>
+
+        <div className="keys-list">
+          {filteredKeys.map((keyItem) => (
+            <div
+              key={keyItem.name}
+              className={`key-item ${selectedKey === keyItem.name ? 'selected' : ''}`}
+              onClick={() => setSelectedKey(keyItem.name)}
+            >
+              <div className={`key-type-icon ${keyItem.type}`}>
+                <Folder size={14} />
+              </div>
+              <span className="key-item-name">{keyItem.name}</span>
+              <div className="key-item-stats">
+                <span className="key-item-percentage">{keyItem.percentage}</span>
+                <span className="key-item-count">{keyItem.count}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </aside>
+
+      {/* Resize Handle */}
+      <div 
+        className={`resize-handle ${isResizing ? 'active' : ''}`}
+        style={{ left: 56 + keysPanelWidth - 3 }}
+        onMouseDown={handleMouseDown}
+      />
+
+      {/* Content Panel */}
+      <main className="content-panel">
+        {/* Query Tabs */}
+        <div className="query-tabs">
+          <div className="query-tab">
+            <Folder size={14} />
+            My Queries
+          </div>
+          <div className="query-tab active">
+            <Hash size={14} />
+            {selectedKey}
+            <span className="query-tab-close">
+              <X size={12} />
+            </span>
+          </div>
+          <div className="query-tab-add">
+            <Plus size={16} />
+          </div>
+        </div>
+
+        {/* Content Tabs */}
+        <div className="content-tabs">
+          <div
+            className={`content-tab ${activeTab === 'documents' ? 'active' : ''}`}
+            onClick={() => setActiveTab('documents')}
+          >
+            Documents
+            <span className="content-tab-badge">{mockDocuments.length}</span>
+          </div>
+          <div
+            className={`content-tab ${activeTab === 'aggregations' ? 'active' : ''}`}
+            onClick={() => setActiveTab('aggregations')}
+          >
+            Aggregations
+          </div>
+          <div
+            className={`content-tab ${activeTab === 'schema' ? 'active' : ''}`}
+            onClick={() => setActiveTab('schema')}
+          >
+            Schema
+          </div>
+          <div
+            className={`content-tab ${activeTab === 'indexes' ? 'active' : ''}`}
+            onClick={() => setActiveTab('indexes')}
+          >
+            Indexes
+            <span className="content-tab-badge">{mockIndexes.length}</span>
+          </div>
+          <div
+            className={`content-tab ${activeTab === 'validation' ? 'active' : ''}`}
+            onClick={() => setActiveTab('validation')}
+          >
+            Validation
+          </div>
+        </div>
+
+        {/* Query Bar */}
+        {activeTab === 'documents' && (
+          <>
+            <div className="query-bar">
+              <div className="query-filter">
+                <Filter size={14} className="query-filter-icon" />
+                <input
+                  type="text"
+                  className="query-filter-input"
+                  value={filterQuery}
+                  onChange={(e) => setFilterQuery(e.target.value)}
+                  placeholder="{ }"
+                />
+              </div>
+              <div className="query-actions">
+                <span style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+                  Generate query ✨
+                </span>
+                <button className="query-btn query-btn-secondary">Explain</button>
+                <button className="query-btn query-btn-secondary">Reset</button>
+                <button className="query-btn query-btn-primary">Find</button>
+                <button className="query-btn query-btn-secondary">Options ▾</button>
+              </div>
+            </div>
+
+            {/* Action Bar */}
+            <div className="action-bar">
+              <button className="action-btn action-btn-add">
+                <Plus size={14} />
+                ADD DATA
+                <ChevronDown size={14} />
+              </button>
+              <button className="action-btn action-btn-default">
+                <Download size={14} />
+                EXPORT DATA
+                <ChevronDown size={14} />
+              </button>
+              <button className="action-btn action-btn-default">
+                <Edit2 size={14} />
+                UPDATE
+              </button>
+              <button className="action-btn action-btn-default">
+                <Trash2 size={14} />
+                DELETE
+              </button>
+
+              <div className="action-spacer" />
+
+              <div className="action-pagination">
+                <span>1 - {mockDocuments.length} of {mockDocuments.length}</span>
+                <div className="action-pagination-nav">
+                  <button disabled><RefreshCw size={14} /></button>
+                  <button disabled><ChevronLeft size={14} /></button>
+                  <button disabled><ChevronRight size={14} /></button>
+                </div>
+              </div>
+
+              <div className="action-view-toggle">
+                <button
+                  className={`action-view-btn ${viewMode === 'list' ? 'active' : ''}`}
+                  onClick={() => setViewMode('list')}
+                  title="List view"
+                >
+                  <List size={16} />
+                </button>
+                <button
+                  className={`action-view-btn ${viewMode === 'json' ? 'active' : ''}`}
+                  onClick={() => setViewMode('json')}
+                  title="JSON view"
+                >
+                  <Braces size={16} />
+                </button>
+                <button
+                  className={`action-view-btn ${viewMode === 'table' ? 'active' : ''}`}
+                  onClick={() => setViewMode('table')}
+                  title="Table view"
+                >
+                  <Table2 size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Data View */}
+            <div className="data-view">
+              {mockDocuments.map((doc) => (
+                <div key={doc._id} className="document-card">
+                  <div className="document-card-header">
+                    <div
+                      className={`document-expand-btn ${expandedDocs[doc._id] ? 'expanded' : ''}`}
+                      onClick={() => toggleDocExpand(doc._id)}
+                    >
+                      <ChevronRight size={14} />
+                    </div>
+                    <div className="document-card-actions">
+                      <button className="document-action-btn" title="Edit">
+                        <Edit2 size={14} />
+                      </button>
+                      <button className="document-action-btn" title="Clone">
+                        <Copy size={14} />
+                      </button>
+                      <button className="document-action-btn" title="Copy">
+                        <Clipboard size={14} />
+                      </button>
+                      <button className="document-action-btn danger" title="Delete">
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="document-card-content">
+                    {Object.entries(doc).map(([key, value]) => {
+                      const valueType = getValueType(value);
+                      return (
+                        <div key={key} className="document-field">
+                          <span className="document-field-name">{key}</span>
+                          <span className="document-field-colon">:</span>
+                          <span className={`document-field-value ${valueType}`}>
+                            {key === '_id' ? `ObjectId('${value}')` : formatValue(value, valueType)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Schema Tab */}
+        {activeTab === 'schema' && (
+          <div className="schema-view">
+            <div className="schema-header">
+              <h2 className="schema-title">Schema: {selectedKey}</h2>
+              <p className="schema-subtitle">
+                {mockSchema.keyCount} documents analyzed
+              </p>
+            </div>
+
+            <table className="schema-table">
+              <thead>
+                <tr>
+                  <th>Field Name</th>
+                  <th>Type</th>
+                  <th>Required</th>
+                  <th>Sample Values</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mockSchema.fields.map((field) => (
+                  <tr key={field.name}>
+                    <td>
+                      <span className="schema-field-name">{field.name}</span>
+                    </td>
+                    <td>
+                      <span className={`schema-type-badge ${field.type}`}>
+                        {field.type}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="schema-required">
+                        {field.required ? (
+                          <>
+                            <Check size={14} className="schema-required-icon" />
+                            <span>Required</span>
+                          </>
+                        ) : (
+                          <>
+                            <Circle size={14} className="schema-optional-icon" />
+                            <span style={{ color: 'var(--text-tertiary)' }}>Optional</span>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <span className="schema-samples">
+                        {field.samples.map(s =>
+                          typeof s === 'object' ? JSON.stringify(s) : String(s)
+                        ).join(', ')}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Indexes Tab */}
+        {activeTab === 'indexes' && (
+          <div className="indexes-view">
+            {mockIndexes.map((index) => (
+              <div key={index.name} className="index-card">
+                <div className="index-card-header">
+                  <span className="index-name">{index.name}</span>
+                  <span className="index-stats">{index.documents} documents</span>
+                </div>
+                <div className="index-fields">
+                  <span style={{ color: 'var(--text-secondary)', marginRight: 8 }}>
+                    Fields:
+                  </span>
+                  {index.fields.map((field) => (
+                    <span key={field} className="index-field-badge">
+                      {field}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Aggregations Tab - Empty State */}
+        {activeTab === 'aggregations' && (
+          <div className="empty-state">
+            <Activity size={48} className="empty-state-icon" />
+            <h3 className="empty-state-title">Aggregations</h3>
+            <p className="empty-state-text">
+              Aggregation pipeline builder coming soon
+            </p>
+          </div>
+        )}
+
+        {/* Validation Tab - Empty State */}
+        {activeTab === 'validation' && (
+          <div className="empty-state">
+            <Check size={48} className="empty-state-icon" />
+            <h3 className="empty-state-title">Validation</h3>
+            <p className="empty-state-text">
+              Schema validation rules coming soon
+            </p>
+          </div>
+        )}
+      </main>
+
+      {/* CLI Panel */}
+      {cliOpen && (
+        <div className="cli-panel">
+          <div className="cli-header">
+            <div className="cli-title">
+              <Terminal size={14} />
+              <span>CLI</span>
+            </div>
+            <div className="cli-header-actions">
+              <button className="cli-header-btn" title="Minimize">−</button>
+              <button className="cli-header-btn" onClick={() => setCliOpen(false)} title="Close">×</button>
+            </div>
+          </div>
+          <div className="cli-content">
+            {cliHistory.map((item, idx) => (
+              <div key={idx} className={`cli-line cli-${item.type}`}>
+                {item.text}
+              </div>
+            ))}
+            <div className="cli-input-line">
+              <span className="cli-prompt">&gt;</span>
+              <input
+                type="text"
+                className="cli-input"
+                value={cliInput}
+                onChange={(e) => setCliInput(e.target.value)}
+                placeholder=""
+                autoFocus
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Footer */}
+      <footer className="explorer-footer">
+        <div className={`footer-btn ${cliOpen ? 'active' : ''}`} onClick={() => setCliOpen(!cliOpen)}>
+          <Terminal size={14} />
+          CLI
+        </div>
+        <div className="footer-btn">
+          <BookOpen size={14} />
+          Command Helper
+        </div>
+        <div className="footer-btn">
+          <Activity size={14} />
+          Profiler
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default DatabaseExplorer;
+

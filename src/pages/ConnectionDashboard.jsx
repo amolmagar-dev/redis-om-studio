@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Database, Cloud, Bell, HelpCircle, Settings, Github, 
   Search, MoreVertical, Plus, LayoutGrid, List, Edit2, Trash2,
@@ -12,6 +13,7 @@ import Toast from '../components/Toast';
 import './ConnectionDashboard.css';
 
 const ConnectionDashboard = () => {
+  const navigate = useNavigate();
   const {
     connections,
     isLoading,
@@ -150,6 +152,15 @@ const ConnectionDashboard = () => {
     return date.toLocaleDateString();
   };
 
+  // Handle clicking on a database to open explorer
+  // For now (mock UI phase), just navigate directly
+  // Phase 2 will add actual Redis connection
+  const handleDatabaseClick = (connection) => {
+    setToast({ type: 'info', message: `Opening ${connection.name}...` });
+    // Navigate to database explorer
+    navigate(`/database/${connection.id}`);
+  };
+
   return (
     <div className="app-container">
       {/* Sidebar */}
@@ -258,7 +269,14 @@ const ConnectionDashboard = () => {
                 {connections.map(conn => (
                   <tr key={conn.id}>
                     <td><input type="checkbox" /></td>
-                    <td><span className="db-alias">{conn.name}</span></td>
+                    <td>
+                    <span 
+                      className="db-alias" 
+                      onClick={() => handleDatabaseClick(conn)}
+                    >
+                      {conn.name}
+                    </span>
+                  </td>
                     <td>{conn.host}:{conn.port}</td>
                     <td>{conn.type || 'Standalone'}</td>
                     <td>
