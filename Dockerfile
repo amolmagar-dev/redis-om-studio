@@ -20,4 +20,4 @@ RUN npm run build
 EXPOSE 8000
 
 # Start the application
-CMD ["node", "server-prod.js"]
+CMD ["node", "server.js"]
